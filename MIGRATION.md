@@ -1,6 +1,6 @@
 # Repository migration
 
-Imported from https://github.com/frontend-alex/Loop at `fc65adf639146c6f4af76e997820ce3dd8d20b90` (`main`), 30 November 2026.
+Imported from https://github.com/frontend-alex/Loop at `3cd0f5f9928b4c75463d892ad92cf7c7082db320` (`develop`), 30 November 2026.
 
 This repository starts with branch-specific migration commits. The original repository retains the complete prior commit, pull-request and issue history. The `develop` import descends from the `main` import so future release pull requests have a shared base.
 
