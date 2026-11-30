@@ -17,7 +17,7 @@ func newApplication(
 	logger *slog.Logger,
 	db *gorm.DB,
 ) *Application {
-	
+
 	// Repositories: database access for each feature.
 	userRepository := user.NewRepository(db, logger)
 	onboardingRepository := onboarding.NewRepository(db, logger)

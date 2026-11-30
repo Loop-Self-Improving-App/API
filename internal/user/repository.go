@@ -75,5 +75,3 @@ func (r *Repository) HasCompletedOnboarding(ctx context.Context, userID uint) (b
 
 	return count > 0, err
 }
-
-
