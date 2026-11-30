@@ -20,7 +20,7 @@ func NewAuth(cfg config.Config) {
 	// store.Options.HttpOnly = true
 	// store.Options.Secure = cfg.Environment != "development"
 
-	store.Options.Secure = false                  // Sends cookies only over HTTPS. 
+	store.Options.Secure = false                  // Sends cookies only over HTTPS.
 	store.Options.HttpOnly = true                 // Prevents JavaScript cookie access.
 	store.Options.Path = "/"                      // Makes cookie available site-wide.
 	store.Options.SameSite = http.SameSiteLaxMode // Controls cross-site cookie behavior.

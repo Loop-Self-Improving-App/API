@@ -12,7 +12,7 @@ import (
 
 func TestCurrentAccountDocumentationMatchesResponse(t *testing.T) {
 	data, err := os.ReadFile("../../api/openapi.yaml")
-	
+
 	require.NoError(t, err)
 
 	var spec struct {

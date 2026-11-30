@@ -18,7 +18,7 @@ func TestHardcodedQuestionsMatchIOS(t *testing.T) {
 	source := string(data)
 
 	wakeTime := regexp.MustCompile(`wakeTimeID = "([^"]+)"`).FindStringSubmatch(source)
-	
+
 	require.Len(t, wakeTime, 2)
 	blocks := strings.Split(source, "\n        Question(")[1:]
 	require.Len(t, blocks, len(currentQuestions), "Keep the fixed backend questionnaire in sync with iOS")
