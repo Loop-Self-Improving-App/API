@@ -193,7 +193,7 @@ paths:
         is identified by the Bearer token; do not send a user ID or timestamps.
 
         The examples use the question IDs and choices from
-        apps/ios/loop/Features/Onboarding/Onboarding.swift. Synthesized
+        IOS repository: loop/Features/Onboarding/Onboarding.swift. Synthesized
         QuestionAnswer Codable values use single/multiple/time objects with an
         unlabeled associated value named _0. With the default JSONEncoder,
         Date is seconds since 2001-01-01T00:00:00Z, not Unix time or an ISO string.

@@ -42,15 +42,15 @@ AUTH-02 through AUTH-06 exercise middleware around a test handler, not a running
 
 ### Test implementation
 
-- [JWT and middleware tests](../../apps/server/internal/platform/auth/).
-- [Account creation, rollback, and returning-user tests](../../apps/server/internal/auth/service_integration_test.go).
-- [HTTP onboarding isolation test](../../apps/server/internal/onboarding/service_integration_test.go).
-- [Shared fixtures](../../apps/server/internal/testutil/).
+- [JWT and middleware tests](../../internal/platform/auth/).
+- [Account creation, rollback, and returning-user tests](../../internal/auth/service_integration_test.go).
+- [HTTP onboarding isolation test](../../internal/onboarding/service_integration_test.go).
+- [Shared fixtures](../../internal/testutil/).
 - AUTH-11 is an existing test retained in the published commit. Its unrelated local deletion was excluded from this PR; the working-tree-only run did not include that test.
 
 ## Commands and static checks
 
-Run from `apps/server` with Docker available:
+Run from the API repository root with Docker available:
 
 ```bash
 go vet ./...

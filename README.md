@@ -9,14 +9,9 @@ Go backend for [Loop](https://github.com/Loop-Self-Improving-App). Native client
 
 The API contract lives in `api/openapi.yaml`. See [deployment instructions](docs/deployment.md) and [migration notes](MIGRATION.md).
 
-# Server Notes
-
-
-# \pset format wrapped 
-
 ## Docker development image
 
-Build from this directory with `docker build -t go-server .`, or use `make image`.
+Build from this directory with `docker build --target development -t go-server .`, or use `make image`.
 The image runs Air as the non-root `loop` user (UID/GID 10001) and copies only
 the Go module files, source, API specification, and Air configuration. Local
 environment files, private keys, and build artifacts are excluded from the build
@@ -30,9 +25,9 @@ pass `--user "$(id -u):$(id -g)" --env HOME=/tmp --env GOCACHE=/tmp/go-build` to
 bind mount is not filtered by `.dockerignore` and exposes local files to the
 container, so keep it limited to trusted local development.
 
-This is a development image, not a minimal production runtime. Keep the Go image
-version aligned with `go.mod` and update the pinned Air commit deliberately.
-The Dockerfile comment records the corresponding Air release.
+The default Docker build target is `production`, which runs the compiled API binary.
+Use the explicit `development` target for Air hot reload. Keep the Go image version
+aligned with `go.mod` and update the pinned Air commit deliberately.
 
 ## Observations
 
@@ -85,10 +80,11 @@ Research:
 - [Go Wiki: TableDrivenTests](https://go.dev/wiki/TableDrivenTests)
 - [Go Blog: Using Subtests and Sub-benchmarks](https://go.dev/blog/subtests)
 
-## Current Verification
+## Verification
 
-- `gofmt` passes for the renamed user constructors.
-- `go test ./...` is blocked by an existing auth mismatch: `router.go` expects `*Handler`, while `handler.go` defines `*AuthHandler`.
+Server CI runs formatting checks, vet, Go tests with PostgreSQL containers, deployment
+wiring tests, dependency scans and the Sonar quality gate. Check the [Actions page](https://github.com/Loop-Self-Improving-App/API/actions)
+for the result for your branch and commit.
 
 ## Cross-repository contract tests
 
