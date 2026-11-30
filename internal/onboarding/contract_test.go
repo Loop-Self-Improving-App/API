@@ -3,6 +3,7 @@ package onboarding
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -12,7 +13,11 @@ import (
 )
 
 func TestHardcodedQuestionsMatchIOS(t *testing.T) {
-	data, err := os.ReadFile("../../../ios/loop/Features/Onboarding/Onboarding.swift")
+	iosRoot := os.Getenv("LOOP_IOS_ROOT")
+	if iosRoot == "" {
+		iosRoot = filepath.Join("..", "..", "..", "IOS")
+	}
+	data, err := os.ReadFile(filepath.Join(iosRoot, "loop", "Features", "Onboarding", "Onboarding.swift"))
 
 	require.NoError(t, err)
 	source := string(data)

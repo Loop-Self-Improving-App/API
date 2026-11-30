@@ -89,3 +89,16 @@ Research:
 
 - `gofmt` passes for the renamed user constructors.
 - `go test ./...` is blocked by an existing auth mismatch: `router.go` expects `*Handler`, while `handler.go` defines `*AuthHandler`.
+
+## Cross-repository contract tests
+
+The develop branch verifies its onboarding question IDs against a pinned IOS commit. CI checks the client out into the ignored `.contract/ios` directory and sets `LOOP_IOS_ROOT`. `IOS_CONTRACT_REF` can select an explicitly reviewed client revision.
+
+For local full-suite tests, clone `IOS` alongside `API`, or set `LOOP_IOS_ROOT` to an absolute path to the client checkout. No test is skipped when the client source is missing.
+
+```sh
+go build -o bin/loop-api ./cmd/api
+LOOP_IOS_ROOT="$(cd ../IOS && pwd)" go test ./...
+```
+
+The full suite also uses Docker for its PostgreSQL integration tests.
