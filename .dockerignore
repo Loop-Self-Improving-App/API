@@ -11,3 +11,5 @@ bin/
 tmp/
 **/*.test
 **/coverage.out
+
+.contract/
