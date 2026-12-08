@@ -80,12 +80,12 @@ func Load() (Config, error) {
 			Google: GoogleConfig{
 				ClientID:     getEnv("GOOGLE_CLIENT_ID", ""),
 				ClientSecret: getEnv("GOOGLE_CLIENT_SECRET", ""),
-				CallbackURL:  getEnv("GOOGLE_CALLBACK_URL", "http://localhost:8080/auth/google/callback"),
+				CallbackURL:  getEnv("GOOGLE_CALLBACK_URL", "http://localhost:8080/api/v1/auth/google/callback"),
 			},
 			Apple: AppleConfig{
 				ClientID:     getEnv("APPLE_CLIENT_ID", ""),
 				ClientSecret: getEnv("APPLE_CLIENT_SECRET", ""),
-				CallbackURL:  getEnv("APPLE_CALLBACK_URL", "http://localhost:8080/auth/apple/callback"),
+				CallbackURL:  getEnv("APPLE_CALLBACK_URL", "http://localhost:8080/api/v1/auth/apple/callback"),
 			},
 		},
 		JWT: JWTConfig{
