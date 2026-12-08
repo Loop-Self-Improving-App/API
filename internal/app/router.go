@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"loop.com/server/internal/alarm"
 	"loop.com/server/internal/auth"
 	"loop.com/server/internal/docs"
 	"loop.com/server/internal/health"
@@ -38,6 +39,7 @@ func (app *Application) Router() http.Handler {
 		auth.RegisterRoutes(r, app.authHandler)
 		user.RegisterRoutes(r, app.userHandler, app.jwtService)
 		onboarding.RegisterRoutes(r, app.onboardingHandler, app.jwtService)
+		alarm.RegisterRoutes(r, app.alarmHandler, app.jwtService)
 	})
 
 	return r

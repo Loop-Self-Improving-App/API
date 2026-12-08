@@ -24,6 +24,11 @@ tags:
     description: |
       Account-owned draft saving and final-answer submission. Ownership comes
       from the authenticated user; IDs and timestamps are backend-controlled.
+  - name: Alarms
+    description: |
+      Account-owned alarms. Ownership comes from the authenticated user; IDs
+      and timestamps are backend-controlled. An alarm the user does not own
+      behaves exactly like one that does not exist (404).
 security: []
 paths:
   /health/live:
@@ -332,8 +337,200 @@ paths:
           $ref: '#/components/responses/OnboardingUnsupportedMediaType'
         '500':
           $ref: '#/components/responses/OnboardingFailure'
+  /api/v1/alarms:
+    get:
+      operationId: listAlarms
+      tags:
+        - Alarms
+      summary: List the authenticated user's alarms
+      description: Returns all alarms of the user, ordered by hour, then minute. An empty list is returned as [].
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The user's alarms.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlarmListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/AlarmFailure'
+    post:
+      operationId: createAlarm
+      tags:
+        - Alarms
+      summary: Create an alarm
+      description: |
+        Send the alarm without a data envelope. The user is identified by the
+        Bearer token; do not send a user ID, alarm ID or timestamps.
+        isRepeating is accepted for compatibility with the iOS model but is
+        ignored: the server sets it to true when repeatDays is non-empty.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlarmRequest'
+            examples:
+              oneOff:
+                summary: One-off alarm at 06:45
+                value:
+                  hour: 6
+                  minute: 45
+                  isRepeating: false
+                  repeatDays: []
+                  label: Flight
+                  sound: radar
+                  snoozeEnabled: false
+              weekdays:
+                summary: Repeating alarm on Monday, Wednesday and Friday
+                value:
+                  hour: 7
+                  minute: 30
+                  isRepeating: true
+                  repeatDays: [monday, wednesday, friday]
+                  label: Gym
+                  sound: birds
+                  snoozeEnabled: true
+      responses:
+        '201':
+          description: Alarm created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlarmResponse'
+        '400':
+          $ref: '#/components/responses/InvalidAlarmBody'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/AlarmBodyTooLarge'
+        '415':
+          $ref: '#/components/responses/AlarmUnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/AlarmValidationFailed'
+        '500':
+          $ref: '#/components/responses/AlarmFailure'
+  /api/v1/alarms/{alarmID}:
+    parameters:
+      - $ref: '#/components/parameters/AlarmID'
+    get:
+      operationId: getAlarm
+      tags:
+        - Alarms
+      summary: Get one alarm
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The alarm.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlarmResponse'
+        '400':
+          $ref: '#/components/responses/InvalidAlarmID'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/AlarmNotFound'
+        '500':
+          $ref: '#/components/responses/AlarmFailure'
+    put:
+      operationId: updateAlarm
+      tags:
+        - Alarms
+      summary: Replace an alarm
+      description: |
+        Full replace, not a partial update: send every field. Omitted fields
+        fall back to their zero values (for example, an omitted label becomes
+        "" and an omitted snoozeEnabled becomes false). Same body and rules as
+        Create.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlarmRequest'
+            example:
+              hour: 8
+              minute: 0
+              isRepeating: true
+              repeatDays: [saturday, sunday]
+              label: Weekend
+              sound: default
+              snoozeEnabled: true
+      responses:
+        '200':
+          description: Alarm updated. Returns the stored alarm.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlarmResponse'
+        '400':
+          description: The alarm ID or the request body is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalidID:
+                  value:
+                    error:
+                      code: invalid_alarm_id
+                      message: Alarm ID must be a number
+                unknownField:
+                  value:
+                    error:
+                      code: invalid_request_body
+                      message: 'Request body contains unknown field "id"'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/AlarmNotFound'
+        '413':
+          $ref: '#/components/responses/AlarmBodyTooLarge'
+        '415':
+          $ref: '#/components/responses/AlarmUnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/AlarmValidationFailed'
+        '500':
+          $ref: '#/components/responses/AlarmFailure'
+    delete:
+      operationId: deleteAlarm
+      tags:
+        - Alarms
+      summary: Delete an alarm
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Alarm deleted. No response body.
+        '400':
+          $ref: '#/components/responses/InvalidAlarmID'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/AlarmNotFound'
+        '500':
+          $ref: '#/components/responses/AlarmFailure'
 components:
   parameters:
+    AlarmID:
+      name: alarmID
+      in: path
+      required: true
+      description: ID of an alarm owned by the authenticated user.
+      schema:
+        type: integer
+        minimum: 1
+        example: 1
     AuthProvider:
       name: provider
       in: path
@@ -350,6 +547,115 @@ components:
       bearerFormat: JWT
       description: Enter the JWT only, without the Bearer prefix.
   responses:
+    Unauthorized:
+      description: The Bearer token is missing, invalid, or expired.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: unauthorized
+              message: Invalid or expired token
+    InvalidAlarmID:
+      description: The alarm ID in the path is not a number.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: invalid_alarm_id
+              message: Alarm ID must be a number
+    InvalidAlarmBody:
+      description: |
+        The body is empty, malformed, contains an unknown field, contains a
+        value of the wrong type, or has trailing JSON content.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            emptyBody:
+              value:
+                error:
+                  code: invalid_request_body
+                  message: Request body must not be empty
+            wrongType:
+              value:
+                error:
+                  code: invalid_request_body
+                  message: 'Request body contains an invalid value for the "hour" field (at position 12)'
+    AlarmValidationFailed:
+      description: |
+        The body decoded but broke a validation rule from the AlarmRequest
+        validate tags. Only the first failing rule is reported, as
+        "<field> failed on <rule>".
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            hourOutOfRange:
+              value:
+                error:
+                  code: invalid_request_body
+                  message: hour failed on max=23
+            unknownSound:
+              value:
+                error:
+                  code: invalid_request_body
+                  message: sound failed on oneof=default radar birds
+            duplicateDay:
+              value:
+                error:
+                  code: invalid_request_body
+                  message: repeatDays failed on unique
+            unknownDay:
+              value:
+                error:
+                  code: invalid_request_body
+                  message: repeatDays[0] failed on oneof=sunday monday tuesday wednesday thursday friday saturday
+    AlarmNotFound:
+      description: No alarm with this ID exists for the authenticated user.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: alarm_not_found
+              message: Alarm not found
+    AlarmBodyTooLarge:
+      description: The body exceeds the decoder's 1048576-byte (1 MiB) read limit.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: invalid_request_body
+              message: Request body must not be larger than 1048576 bytes
+    AlarmUnsupportedMediaType:
+      description: A supplied Content-Type is not application/json. The current decoder permits a missing header.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: invalid_request_body
+              message: Content-Type header is not application/json
+    AlarmFailure:
+      description: An unexpected request-body decoding or database error occurred.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: alarm_failed
+              message: Could not process alarm
     InvalidOnboardingBody:
       description: |
         The body is empty, malformed, contains an unknown top-level field,
@@ -430,6 +736,127 @@ components:
               code: onboarding_save_failed
               message: Could not save onboarding
   schemas:
+    Weekday:
+      type: string
+      enum: [sunday, monday, tuesday, wednesday, thursday, friday, saturday]
+      description: Matches the raw values of the iOS AlarmWeekday enum.
+    AlarmSound:
+      type: string
+      enum: [default, radar, birds]
+      description: Matches the raw values of the iOS AlarmSound enum.
+    AlarmRequest:
+      type: object
+      additionalProperties: false
+      description: |
+        Body for Create and Replace, matching the Go AlarmRequest model.
+        Validated by its validate tags in httpx.DecodeJSONBody. Omitted fields
+        default to Go zero values: an omitted hour or minute becomes 0, so
+        always send them. sound has no valid zero value and must be sent.
+        The time is a wall-clock time, not an instant: the iOS app sends the
+        hour and minute of its Date, and 07:30 stays 07:30 in every timezone.
+        The device-local AlarmKit scheduledID is not sent.
+      required:
+        - sound
+      properties:
+        hour:
+          type: integer
+          minimum: 0
+          maximum: 23
+          example: 7
+        minute:
+          type: integer
+          minimum: 0
+          maximum: 59
+          example: 30
+        isRepeating:
+          type: boolean
+          description: Accepted but ignored; derived from repeatDays by the server.
+          example: true
+        repeatDays:
+          type: array
+          uniqueItems: true
+          description: Encoded Swift Set<AlarmWeekday>; order is not significant. Omitted or null is stored as [].
+          items:
+            $ref: '#/components/schemas/Weekday'
+          example: [monday, wednesday, friday]
+        label:
+          type: string
+          maxLength: 64
+          description: Maximum 64 characters (not bytes).
+          example: Gym
+        sound:
+          $ref: '#/components/schemas/AlarmSound'
+        snoozeEnabled:
+          type: boolean
+          example: true
+    Alarm:
+      type: object
+      required:
+        - id
+        - hour
+        - minute
+        - isRepeating
+        - repeatDays
+        - label
+        - sound
+        - snoozeEnabled
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          example: 1
+        hour:
+          type: integer
+          minimum: 0
+          maximum: 23
+          example: 7
+        minute:
+          type: integer
+          minimum: 0
+          maximum: 59
+          example: 30
+        isRepeating:
+          type: boolean
+          description: True when repeatDays is non-empty.
+          example: true
+        repeatDays:
+          type: array
+          description: Never null; [] for a one-off alarm.
+          items:
+            $ref: '#/components/schemas/Weekday'
+          example: [monday, wednesday, friday]
+        label:
+          type: string
+          example: Gym
+        sound:
+          $ref: '#/components/schemas/AlarmSound'
+        snoozeEnabled:
+          type: boolean
+          example: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AlarmResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: '#/components/schemas/Alarm'
+    AlarmListResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Alarm'
     OnboardingRequest:
       type: object
       additionalProperties: false

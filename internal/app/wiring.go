@@ -4,6 +4,7 @@ import (
 	"log/slog"
 
 	"gorm.io/gorm"
+	"loop.com/server/internal/alarm"
 	"loop.com/server/internal/auth"
 	"loop.com/server/internal/config"
 	"loop.com/server/internal/health"
@@ -21,6 +22,7 @@ func newApplication(
 	// Repositories: database access for each feature.
 	userRepository := user.NewRepository(db, logger)
 	onboardingRepository := onboarding.NewRepository(db, logger)
+	alarmRepository := alarm.NewRepository(db, logger)
 
 	// Authentication infrastructure: JWT handling and transactional account setup.
 	jwtService := platformAuth.NewJWTService(cfg.JWT)
@@ -30,6 +32,7 @@ func newApplication(
 	userService := user.NewService(userRepository)
 	authService := auth.NewService(userService, transactions, jwtService)
 	onboardingService := onboarding.NewService(onboardingRepository)
+	alarmService := alarm.NewService(alarmRepository)
 
 	return &Application{
 		// Shared application dependencies.
@@ -42,6 +45,7 @@ func newApplication(
 		authHandler:       auth.NewHandler(authService),
 		userHandler:       user.NewHandler(userService),
 		onboardingHandler: onboarding.NewHandler(onboardingService),
+		alarmHandler:      alarm.NewHandler(alarmService),
 
 		// JWT dependency used to protect routes during router registration.
 		jwtService: jwtService,
