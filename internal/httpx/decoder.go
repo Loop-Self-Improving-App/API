@@ -79,5 +79,5 @@ func DecodeJSONBody(w http.ResponseWriter, r *http.Request, dst any) error {
 		return &MalformedRequest{Status: http.StatusBadRequest, Message: Message}
 	}
 
-	return nil
+	return validateStruct(dst)
 }
