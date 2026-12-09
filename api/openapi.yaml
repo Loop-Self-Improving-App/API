@@ -789,6 +789,10 @@ components:
         snoozeEnabled:
           type: boolean
           example: true
+        isEnabled:
+          type: boolean
+          description: Whether the alarm rings. Omitted means true.
+          example: true
     Alarm:
       type: object
       required:
@@ -800,6 +804,7 @@ components:
         - label
         - sound
         - snoozeEnabled
+        - isEnabled
         - createdAt
         - updatedAt
       properties:
