@@ -291,3 +291,27 @@ func TestDeletingAUserDeletesTheirAlarms(t *testing.T) {
 	require.Len(t, remaining, 1, "the foreign key cascades on user delete")
 	require.Equal(t, b.user.ID, remaining[0].UserID)
 }
+
+func TestFalseValuesAreStoredOnCreate(t *testing.T) {
+	api, a, _ := newAlarmAPI(t)
+
+	created := api.create(a.token, `{"hour": 7, "minute": 0, "sound": "default", "snoozeEnabled": false, "isEnabled": false}`)
+	require.False(t, created.SnoozeEnabled)
+	require.False(t, created.IsEnabled)
+
+	var stored alarm.Alarm
+	require.NoError(t, api.db.First(&stored, created.ID).Error)
+	require.False(t, stored.SnoozeEnabled, "false must not fall back to the column default")
+	require.False(t, stored.IsEnabled, "false must not fall back to the column default")
+}
+
+func TestAlarmsAreEnabledUnlessTurnedOff(t *testing.T) {
+	api, a, _ := newAlarmAPI(t)
+
+	created := api.create(a.token, `{"hour": 7, "minute": 0, "sound": "default"}`)
+	require.True(t, created.IsEnabled)
+
+	response := api.do(http.MethodPut, path(created.ID), a.token, `{"hour": 7, "minute": 0, "sound": "default", "isEnabled": false}`)
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	require.False(t, decodeData[alarm.Alarm](t, response).IsEnabled)
+}
