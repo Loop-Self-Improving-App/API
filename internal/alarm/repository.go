@@ -31,7 +31,7 @@ func (r *Repository) Update(ctx context.Context, alarm *Alarm) error {
 		Model(&Alarm{}).
 		Where("id = ? AND user_id = ?", alarm.ID, alarm.UserID).
 		// Select forces zero values (false, "", empty list) to be written too.
-		Select("Hour", "Minute", "IsRepeating", "RepeatDays", "Label", "Sound", "SnoozeEnabled", "UpdatedAt").
+		Select("Hour", "Minute", "IsRepeating", "RepeatDays", "Label", "Sound", "SnoozeEnabled", "IsEnabled", "UpdatedAt").
 		Updates(alarm)
 
 	if result.Error != nil {
