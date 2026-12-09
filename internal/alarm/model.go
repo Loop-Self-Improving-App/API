@@ -34,6 +34,7 @@ type AlarmRequest struct {
 	Hour          int       `json:"hour"          validate:"min=0,max=23"`
 	Minute        int       `json:"minute"        validate:"min=0,max=59"`
 	IsRepeating   bool      `json:"isRepeating"`
+	IsEnabled     bool      `json:"isEnabled"`
 	RepeatDays    []Weekday `json:"repeatDays"    validate:"unique,dive,oneof=sunday monday tuesday wednesday thursday friday saturday"`
 	Label         string    `json:"label"         validate:"max=64"`
 	Sound         Sound     `json:"sound"         validate:"oneof=default radar birds"`
@@ -55,6 +56,7 @@ type Alarm struct {
 	Label         string    `gorm:"size:64;not null;default:''" json:"label"`
 	Sound         Sound     `gorm:"size:32;not null;default:'default'" json:"sound"`
 	SnoozeEnabled bool      `gorm:"not null;default:true" json:"snoozeEnabled"`
+	IsEnabled     bool      `gorm:"not null;default:true" json:"isEnabled"`
 
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
