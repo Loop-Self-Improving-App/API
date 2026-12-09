@@ -10,6 +10,7 @@ import (
 	"syscall"
 
 	"gorm.io/gorm"
+	"loop.com/server/internal/alarm"
 	"loop.com/server/internal/auth"
 	"loop.com/server/internal/config"
 	"loop.com/server/internal/health"
@@ -27,6 +28,7 @@ type Application struct {
 	authHandler       *auth.Handler
 	userHandler       *user.Handler
 	onboardingHandler *onboarding.Handler
+	alarmHandler      *alarm.Handler
 	jwtService        *platformAuth.JWTService
 }
 

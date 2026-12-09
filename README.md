@@ -82,9 +82,20 @@ Research:
 
 ## Verification
 
+<<<<<<< HEAD
+<<<<<<< HEAD
 Server CI runs formatting checks, vet, Go tests with PostgreSQL containers, deployment
 wiring tests, dependency scans and the Sonar quality gate. Check the [Actions page](https://github.com/Loop-Self-Improving-App/API/actions)
 for the result for your branch and commit.
+=======
+- `gofmt` passes for the renamed user constructors.
+- `go test ./...` is blocked by an existing auth mismatch: `router.go` expects `*Handler`, while `handler.go` defines `*AuthHandler`.
+>>>>>>> 3887c3c (fix: resolve iOS contract source after repository split)
+=======
+Server CI runs formatting checks, vet, Go tests with PostgreSQL containers, deployment
+wiring tests, dependency scans and the Sonar quality gate. Check the [Actions page](https://github.com/Loop-Self-Improving-App/API/actions)
+for the result for your branch and commit.
+>>>>>>> 0df029c (docs: correct paths and Docker instructions after repository split [skip ci])
 
 ## Cross-repository contract tests
 
