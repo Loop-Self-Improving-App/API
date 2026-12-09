@@ -58,6 +58,7 @@ func (s *Service) UpdateAlarm(ctx context.Context, userID, alarmID uint, data Al
 		Label:         data.Label,
 		Sound:         data.Sound,
 		SnoozeEnabled: data.SnoozeEnabled,
+		IsEnabled:     data.IsEnabled,
 	}
 
 	if err := s.repo.Update(ctx, &alarm); err != nil {
