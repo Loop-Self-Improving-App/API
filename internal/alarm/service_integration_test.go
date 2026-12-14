@@ -1,20 +1,15 @@
 package alarm_test
 
 import (
-	"encoding/json"
 	"log/slog"
 	"net/http"
-	"net/http/httptest"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 	"loop.com/server/internal/alarm"
-	"loop.com/server/internal/httpx"
 	"loop.com/server/internal/testutil"
 	"loop.com/server/internal/user"
 )
@@ -22,18 +17,12 @@ import (
 // Integration tests: the real routes, JWT middleware, service and repository
 // against a Postgres container (see testutil.AuthFixture).
 
-type alarmAPI struct {
-	t      *testing.T
-	db     *gorm.DB
-	router http.Handler
-}
-
 type account struct {
 	user  user.User
 	token string
 }
 
-func newAlarmAPI(t *testing.T) (*alarmAPI, account, account) {
+func newAlarmAPI(t *testing.T) (*testutil.API, account, account) {
 	t.Helper()
 
 	db, _, jwt := testutil.AuthFixture(t)
@@ -58,55 +47,7 @@ func newAlarmAPI(t *testing.T) (*alarmAPI, account, account) {
 		alarm.RegisterRoutes(r, handler, jwt)
 	})
 
-	return &alarmAPI{t: t, db: db, router: router}, accounts[0], accounts[1]
-}
-
-func (api *alarmAPI) do(method, path, token, body string) *httptest.ResponseRecorder {
-	api.t.Helper()
-
-	request := httptest.NewRequest(method, "/api/v1"+path, strings.NewReader(body))
-	request.Header.Set("Content-Type", "application/json")
-	if token != "" {
-		request.Header.Set("Authorization", "Bearer "+token)
-	}
-
-	response := httptest.NewRecorder()
-	api.router.ServeHTTP(response, request)
-	return response
-}
-
-func decodeData[T any](t *testing.T, response *httptest.ResponseRecorder) T {
-	t.Helper()
-
-	var envelope struct {
-		Data T `json:"data"`
-	}
-	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &envelope), response.Body.String())
-	return envelope.Data
-}
-
-func decodeError(t *testing.T, response *httptest.ResponseRecorder) httpx.ErrorBody {
-	t.Helper()
-
-	var envelope httpx.ErrorResponse
-	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &envelope), response.Body.String())
-	return envelope.Error
-}
-
-func (api *alarmAPI) create(token, body string) alarm.Alarm {
-	api.t.Helper()
-
-	response := api.do(http.MethodPost, "/alarms", token, body)
-	require.Equal(api.t, http.StatusCreated, response.Code, response.Body.String())
-	return decodeData[alarm.Alarm](api.t, response)
-}
-
-func (api *alarmAPI) count() int64 {
-	api.t.Helper()
-
-	var n int64
-	require.NoError(api.t, api.db.Model(&alarm.Alarm{}).Count(&n).Error)
-	return n
+	return testutil.NewAPI(t, db, router), accounts[0], accounts[1]
 }
 
 func path(id uint) string { return "/alarms/" + strconv.FormatUint(uint64(id), 10) }
@@ -115,7 +56,7 @@ func TestAlarmLifecycle(t *testing.T) {
 	api, a, _ := newAlarmAPI(t)
 
 	// Create: the server decides isRepeating from repeatDays.
-	created := api.create(a.token, `{
+	created := testutil.Create[alarm.Alarm](api, "/alarms", a.token, `{
 		"hour": 7, "minute": 30,
 		"isRepeating": false,
 		"repeatDays": ["monday", "friday"],
@@ -132,20 +73,20 @@ func TestAlarmLifecycle(t *testing.T) {
 	require.False(t, created.CreatedAt.IsZero())
 
 	// Get returns what was stored.
-	response := api.do(http.MethodGet, path(created.ID), a.token, "")
+	response := api.Do(http.MethodGet, path(created.ID), a.token, "")
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	fetched := decodeData[alarm.Alarm](t, response)
+	fetched := testutil.DecodeData[alarm.Alarm](t, response)
 	require.Equal(t, created.ID, fetched.ID)
 	require.Equal(t, created.RepeatDays, fetched.RepeatDays)
 
 	// Replace with zero values: they must be written, not skipped.
-	response = api.do(http.MethodPut, path(created.ID), a.token, `{
+	response = api.Do(http.MethodPut, path(created.ID), a.token, `{
 		"hour": 6, "minute": 0,
 		"repeatDays": [],
 		"label": "", "sound": "default", "snoozeEnabled": false
 	}`)
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	updated := decodeData[alarm.Alarm](t, response)
+	updated := testutil.DecodeData[alarm.Alarm](t, response)
 	require.Equal(t, created.ID, updated.ID, "PUT replaces the same alarm")
 	require.Equal(t, 6, updated.Hour)
 	require.Equal(t, 0, updated.Minute)
@@ -158,41 +99,41 @@ func TestAlarmLifecycle(t *testing.T) {
 	require.WithinDuration(t, created.CreatedAt, updated.CreatedAt, time.Millisecond, "the response includes the original CreatedAt")
 
 	var stored alarm.Alarm
-	require.NoError(t, api.db.First(&stored, created.ID).Error)
+	require.NoError(t, api.DB.First(&stored, created.ID).Error)
 	require.False(t, stored.SnoozeEnabled)
 	require.Equal(t, "", stored.Label)
-	require.Equal(t, int64(1), api.count(), "replacing never creates a second alarm")
+	require.Equal(t, int64(1), testutil.Count[alarm.Alarm](api), "replacing never creates a second alarm")
 
 	// Delete, then it is gone.
-	response = api.do(http.MethodDelete, path(created.ID), a.token, "")
+	response = api.Do(http.MethodDelete, path(created.ID), a.token, "")
 	require.Equal(t, http.StatusNoContent, response.Code, response.Body.String())
 	require.Empty(t, response.Body.String())
 
-	response = api.do(http.MethodGet, path(created.ID), a.token, "")
+	response = api.Do(http.MethodGet, path(created.ID), a.token, "")
 	require.Equal(t, http.StatusNotFound, response.Code)
-	require.Equal(t, "alarm_not_found", decodeError(t, response).Code)
+	require.Equal(t, "alarm_not_found", testutil.DecodeError(t, response).Code)
 
-	response = api.do(http.MethodDelete, path(created.ID), a.token, "")
+	response = api.Do(http.MethodDelete, path(created.ID), a.token, "")
 	require.Equal(t, http.StatusNotFound, response.Code, "deleting twice reports not found")
-	require.Zero(t, api.count())
+	require.Zero(t, testutil.Count[alarm.Alarm](api))
 }
 
 func TestListReturnsOnlyOwnAlarmsSortedByTime(t *testing.T) {
 	api, a, b := newAlarmAPI(t)
 
 	// An empty list is [], never null.
-	response := api.do(http.MethodGet, "/alarms", a.token, "")
+	response := api.Do(http.MethodGet, "/alarms", a.token, "")
 	require.Equal(t, http.StatusOK, response.Code)
 	require.JSONEq(t, `{"data": []}`, response.Body.String())
 
-	api.create(a.token, `{"hour": 9, "minute": 15, "sound": "default"}`)
-	api.create(a.token, `{"hour": 6, "minute": 45, "sound": "radar"}`)
-	api.create(a.token, `{"hour": 6, "minute": 30, "sound": "birds"}`)
-	api.create(b.token, `{"hour": 5, "minute": 0, "sound": "default"}`)
+	testutil.Create[alarm.Alarm](api, "/alarms", a.token, `{"hour": 9, "minute": 15, "sound": "default"}`)
+	testutil.Create[alarm.Alarm](api, "/alarms", a.token, `{"hour": 6, "minute": 45, "sound": "radar"}`)
+	testutil.Create[alarm.Alarm](api, "/alarms", a.token, `{"hour": 6, "minute": 30, "sound": "birds"}`)
+	testutil.Create[alarm.Alarm](api, "/alarms", b.token, `{"hour": 5, "minute": 0, "sound": "default"}`)
 
-	response = api.do(http.MethodGet, "/alarms", a.token, "")
+	response = api.Do(http.MethodGet, "/alarms", a.token, "")
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	alarms := decodeData[[]alarm.Alarm](t, response)
+	alarms := testutil.DecodeData[[]alarm.Alarm](t, response)
 
 	times := make([]string, len(alarms))
 	for i, al := range alarms {
@@ -204,10 +145,10 @@ func TestListReturnsOnlyOwnAlarmsSortedByTime(t *testing.T) {
 func TestAlarmsOfAnotherUserBehaveAsMissing(t *testing.T) {
 	api, a, b := newAlarmAPI(t)
 
-	owned := api.create(a.token, `{"hour": 7, "minute": 0, "label": "A's alarm", "sound": "default", "snoozeEnabled": true}`)
+	owned := testutil.Create[alarm.Alarm](api, "/alarms", a.token, `{"hour": 7, "minute": 0, "label": "A's alarm", "sound": "default", "snoozeEnabled": true}`)
 
 	var before alarm.Alarm
-	require.NoError(t, api.db.First(&before, owned.ID).Error)
+	require.NoError(t, api.DB.First(&before, owned.ID).Error)
 
 	tests := []struct{ method, body string }{
 		{http.MethodGet, ""},
@@ -216,35 +157,35 @@ func TestAlarmsOfAnotherUserBehaveAsMissing(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.method, func(t *testing.T) {
-			response := api.do(tt.method, path(owned.ID), b.token, tt.body)
+			response := api.Do(tt.method, path(owned.ID), b.token, tt.body)
 			require.Equal(t, http.StatusNotFound, response.Code, response.Body.String())
-			require.Equal(t, "alarm_not_found", decodeError(t, response).Code)
+			require.Equal(t, "alarm_not_found", testutil.DecodeError(t, response).Code)
 		})
 	}
 
 	var after alarm.Alarm
-	require.NoError(t, api.db.First(&after, owned.ID).Error)
+	require.NoError(t, api.DB.First(&after, owned.ID).Error)
 	require.Equal(t, before, after, "B's requests must not change A's alarm")
 }
 
 func TestOmittedRepeatDaysAreStoredAsAnEmptyList(t *testing.T) {
 	api, a, _ := newAlarmAPI(t)
 
-	created := api.create(a.token, `{"hour": 8, "minute": 0, "isRepeating": true, "sound": "default"}`)
+	created := testutil.Create[alarm.Alarm](api, "/alarms", a.token, `{"hour": 8, "minute": 0, "isRepeating": true, "sound": "default"}`)
 	require.False(t, created.IsRepeating, "no repeat days means a one-off alarm")
 
-	response := api.do(http.MethodGet, path(created.ID), a.token, "")
+	response := api.Do(http.MethodGet, path(created.ID), a.token, "")
 	require.Equal(t, http.StatusOK, response.Code)
 	require.Contains(t, response.Body.String(), `"repeatDays":[]`, "repeatDays is [] in JSON, never null")
 
 	var raw string
-	require.NoError(t, api.db.Raw("SELECT repeat_days::text FROM alarms WHERE id = ?", created.ID).Scan(&raw).Error)
+	require.NoError(t, api.DB.Raw("SELECT repeat_days::text FROM alarms WHERE id = ?", created.ID).Scan(&raw).Error)
 	require.Equal(t, "[]", raw)
 }
 
 func TestRejectedRequestsDoNotWrite(t *testing.T) {
 	api, a, _ := newAlarmAPI(t)
-	existing := api.create(a.token, `{"hour": 7, "minute": 0, "label": "Keep", "sound": "default"}`)
+	existing := testutil.Create[alarm.Alarm](api, "/alarms", a.token, `{"hour": 7, "minute": 0, "label": "Keep", "sound": "default"}`)
 
 	tests := []struct {
 		name, method, path, body string
@@ -257,14 +198,14 @@ func TestRejectedRequestsDoNotWrite(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			response := api.do(tt.method, tt.path, a.token, tt.body)
+			response := api.Do(tt.method, tt.path, a.token, tt.body)
 			require.Equal(t, tt.status, response.Code, response.Body.String())
 		})
 	}
 
-	require.Equal(t, int64(1), api.count())
+	require.Equal(t, int64(1), testutil.Count[alarm.Alarm](api))
 	var stored alarm.Alarm
-	require.NoError(t, api.db.First(&stored, existing.ID).Error)
+	require.NoError(t, api.DB.First(&stored, existing.ID).Error)
 	require.Equal(t, "Keep", stored.Label)
 }
 
@@ -272,35 +213,35 @@ func TestAlarmRoutesRequireAToken(t *testing.T) {
 	api, _, _ := newAlarmAPI(t)
 
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
-		response := api.do(method, "/alarms", "", `{"hour": 7, "minute": 0, "sound": "default"}`)
+		response := api.Do(method, "/alarms", "", `{"hour": 7, "minute": 0, "sound": "default"}`)
 		require.Equal(t, http.StatusUnauthorized, response.Code, method)
 	}
-	require.Zero(t, api.count())
+	require.Zero(t, testutil.Count[alarm.Alarm](api))
 }
 
 func TestDeletingAUserDeletesTheirAlarms(t *testing.T) {
 	api, a, b := newAlarmAPI(t)
-	api.create(a.token, `{"hour": 7, "minute": 0, "sound": "default"}`)
-	api.create(a.token, `{"hour": 8, "minute": 0, "sound": "default"}`)
-	api.create(b.token, `{"hour": 9, "minute": 0, "sound": "default"}`)
+	testutil.Create[alarm.Alarm](api, "/alarms", a.token, `{"hour": 7, "minute": 0, "sound": "default"}`)
+	testutil.Create[alarm.Alarm](api, "/alarms", a.token, `{"hour": 8, "minute": 0, "sound": "default"}`)
+	testutil.Create[alarm.Alarm](api, "/alarms", b.token, `{"hour": 9, "minute": 0, "sound": "default"}`)
 
-	require.NoError(t, api.db.Delete(&user.User{}, a.user.ID).Error)
+	require.NoError(t, api.DB.Delete(&user.User{}, a.user.ID).Error)
 
 	var remaining []alarm.Alarm
-	require.NoError(t, api.db.Find(&remaining).Error)
+	require.NoError(t, api.DB.Find(&remaining).Error)
 	require.Len(t, remaining, 1, "the foreign key cascades on user delete")
 	require.Equal(t, b.user.ID, remaining[0].UserID)
 }
 
-func TestFalseValuesAreStoredOnCreate(t *testing.T) {
+func TestCreateAlarmPreservesExplicitFalseOptions(t *testing.T) {
 	api, a, _ := newAlarmAPI(t)
 
-	created := api.create(a.token, `{"hour": 7, "minute": 0, "sound": "default", "snoozeEnabled": false, "isEnabled": false}`)
+	created := testutil.Create[alarm.Alarm](api, "/alarms", a.token, `{"hour": 7, "minute": 0, "sound": "default", "snoozeEnabled": false, "isEnabled": false}`)
 	require.False(t, created.SnoozeEnabled)
 	require.False(t, created.IsEnabled)
 
 	var stored alarm.Alarm
-	require.NoError(t, api.db.First(&stored, created.ID).Error)
+	require.NoError(t, api.DB.First(&stored, created.ID).Error)
 	require.False(t, stored.SnoozeEnabled, "false must not fall back to the column default")
 	require.False(t, stored.IsEnabled, "false must not fall back to the column default")
 }
@@ -308,10 +249,10 @@ func TestFalseValuesAreStoredOnCreate(t *testing.T) {
 func TestAlarmsAreEnabledUnlessTurnedOff(t *testing.T) {
 	api, a, _ := newAlarmAPI(t)
 
-	created := api.create(a.token, `{"hour": 7, "minute": 0, "sound": "default"}`)
+	created := testutil.Create[alarm.Alarm](api, "/alarms", a.token, `{"hour": 7, "minute": 0, "sound": "default", "snoozeEnabled": true, "isEnabled": true}`)
 	require.True(t, created.IsEnabled)
 
-	response := api.do(http.MethodPut, path(created.ID), a.token, `{"hour": 7, "minute": 0, "sound": "default", "isEnabled": false}`)
+	response := api.Do(http.MethodPut, path(created.ID), a.token, `{"hour": 7, "minute": 0, "sound": "default", "isEnabled": false}`)
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	require.False(t, decodeData[alarm.Alarm](t, response).IsEnabled)
+	require.False(t, testutil.DecodeData[alarm.Alarm](t, response).IsEnabled)
 }
