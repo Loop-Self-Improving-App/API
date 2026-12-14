@@ -55,8 +55,8 @@ type Alarm struct {
 	RepeatDays    []Weekday `gorm:"serializer:json;type:jsonb;not null" json:"repeatDays"`
 	Label         string    `gorm:"size:64;not null;default:''" json:"label"`
 	Sound         Sound     `gorm:"size:32;not null;default:'default'" json:"sound"`
-	SnoozeEnabled bool      `gorm:"not null;default:true" json:"snoozeEnabled"`
-	IsEnabled     bool      `gorm:"not null;default:true" json:"isEnabled"`
+	SnoozeEnabled bool      `gorm:"not null" json:"snoozeEnabled"`
+	IsEnabled     bool      `gorm:"not null" json:"isEnabled"`
 
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
