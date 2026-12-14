@@ -1,7 +1,6 @@
 package task
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"loop.com/server/internal/httpx"
@@ -17,6 +16,10 @@ func NewHandler(repository *Repository) *Handler {
 	}
 }
 
+type GetAllResponse struct {
+	Tasks []Task `json:"tasks"`
+}
+
 func (h *Handler) GetAll(w http.ResponseWriter, r *http.Request) {
 	tasks, err := h.repository.GetAll()
 
@@ -30,5 +33,5 @@ func (h *Handler) GetAll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	json.NewEncoder(w).Encode(tasks)
+	httpx.JSON(w, http.StatusOK, GetAllResponse{Tasks: tasks})
 }
