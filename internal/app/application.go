@@ -15,6 +15,7 @@ import (
 	"loop.com/server/internal/config"
 	"loop.com/server/internal/health"
 	"loop.com/server/internal/onboarding"
+	"loop.com/server/internal/task"
 	"loop.com/server/internal/user"
 
 	platformAuth "loop.com/server/internal/platform/auth"
@@ -29,6 +30,7 @@ type Application struct {
 	userHandler       *user.Handler
 	onboardingHandler *onboarding.Handler
 	alarmHandler      *alarm.Handler
+	taskHandler       *task.Handler
 	jwtService        *platformAuth.JWTService
 }
 
