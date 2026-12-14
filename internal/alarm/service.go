@@ -33,6 +33,7 @@ func (s *Service) CreateAlarm(ctx context.Context, userID uint, data AlarmReques
 		RepeatDays:    data.RepeatDays,
 		Label:         data.Label,
 		Sound:         data.Sound,
+		IsEnabled:     data.IsEnabled,
 		SnoozeEnabled: data.SnoozeEnabled,
 	}
 
