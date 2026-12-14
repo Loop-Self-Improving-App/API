@@ -29,6 +29,10 @@ tags:
       Account-owned alarms. Ownership comes from the authenticated user; IDs
       and timestamps are backend-controlled. An alarm the user does not own
       behaves exactly like one that does not exist (404).
+  - name: Tasks
+    description: |
+      Shared wake-up task catalogue. Requires authentication but does not return
+      personal task selections. Categories and difficulty levels are not used.
 security: []
 paths:
   /health/live:
@@ -520,6 +524,93 @@ paths:
           $ref: '#/components/responses/AlarmNotFound'
         '500':
           $ref: '#/components/responses/AlarmFailure'
+  /api/v1/tasks:
+    get:
+      operationId: listTasks
+      tags:
+        - Tasks
+      summary: List the wake-up task catalogue
+      description: |
+        Returns all catalogue tasks ordered by SortOrder ascending, including
+        inactive tasks. Tasks with equal SortOrder have no guaranteed relative
+        order. There are no pagination or filtering parameters.
+
+        The current handler returns a bare JSON-encoded array, not a data
+        envelope, and uses the exported Go field names shown in the Task schema.
+        It does not explicitly set Content-Type; the HTTP server currently
+        serves successful responses as text/plain; charset=utf-8. Errors use
+        application/json. Both /api/v1/tasks and /api/v1/tasks/ are accepted.
+
+        AssetKey is relative to the configured CDN origin path, not a full URL
+        or a bucket-root path. The endpoint does not generate image URLs.
+        IsActive describes catalogue availability, not whether the current
+        user has enabled a task. This endpoint neither changes personal
+        selections nor assigns a morning task.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The shared task catalogue. An empty catalogue is returned as [].
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/TaskListResponse'
+              examples:
+                seededCatalogue:
+                  summary: The four seeded tasks in display order
+                  description: IDs and creation timestamps are illustrative, not fixed seed values.
+                  value:
+                    - ID: 1
+                      Slug: get-up
+                      Name: Get Up
+                      Description: Walk 20 steps
+                      AssetKey: TaskGetUp.svg
+                      VerificationType: step_count
+                      DefaultTarget: 20
+                      TargetUnit: steps
+                      IsActive: true
+                      SortOrder: 1
+                      CreatedAt: '2026-12-15T08:00:00Z'
+                    - ID: 2
+                      Slug: walk
+                      Name: Walk
+                      Description: 300 steps
+                      AssetKey: TaskWalk.svg
+                      VerificationType: step_count
+                      DefaultTarget: 300
+                      TargetUnit: steps
+                      IsActive: true
+                      SortOrder: 2
+                      CreatedAt: '2026-12-15T08:00:00Z'
+                    - ID: 3
+                      Slug: body
+                      Name: Body Start
+                      Description: 20 squats, phone in hand
+                      AssetKey: TaskBody.svg
+                      VerificationType: squat_count
+                      DefaultTarget: 20
+                      TargetUnit: repetitions
+                      IsActive: true
+                      SortOrder: 3
+                      CreatedAt: '2026-12-15T08:00:00Z'
+                    - ID: 4
+                      Slug: mental
+                      Name: Mental Start
+                      Description: 5 puzzles
+                      AssetKey: TaskMental.svg
+                      VerificationType: puzzle_count
+                      DefaultTarget: 5
+                      TargetUnit: puzzles
+                      IsActive: true
+                      SortOrder: 4
+                      CreatedAt: '2026-12-15T08:00:00Z'
+                emptyCatalogue:
+                  summary: No tasks have been seeded
+                  value: []
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/TaskFailure'
 components:
   parameters:
     AlarmID:
@@ -547,6 +638,18 @@ components:
       bearerFormat: JWT
       description: Enter the JWT only, without the Bearer prefix.
   responses:
+    TaskFailure:
+      description: |
+        The task catalogue could not be loaded. The current handler returns the
+        database error text as the message; its wording depends on the failure.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: failed_to_get_tasks
+              message: 'ERROR: relation "tasks" does not exist (SQLSTATE 42P01)'
     Unauthorized:
       description: The Bearer token is missing, invalid, or expired.
       content:
@@ -736,6 +839,68 @@ components:
               code: onboarding_save_failed
               message: Could not save onboarding
   schemas:
+    Task:
+      type: object
+      description: |
+        Shared catalogue entry, matching the current task.Task JSON output.
+        Field names are case-sensitive. VerificationType and TargetUnit are
+        metadata strings, not validated enums; the examples show seeded values.
+      required:
+        - ID
+        - Slug
+        - Name
+        - Description
+        - AssetKey
+        - VerificationType
+        - DefaultTarget
+        - TargetUnit
+        - IsActive
+        - SortOrder
+        - CreatedAt
+      properties:
+        ID:
+          type: integer
+          minimum: 0
+          example: 1
+        Slug:
+          type: string
+          description: Unique, stable catalogue identifier used when seeding.
+          example: walk
+        Name:
+          type: string
+          example: Walk
+        Description:
+          type: string
+          example: 300 steps
+        AssetKey:
+          type: string
+          description: Case-sensitive asset path relative to the CDN origin path.
+          example: TaskWalk.svg
+        VerificationType:
+          type: string
+          example: step_count
+        DefaultTarget:
+          type: integer
+          example: 300
+        TargetUnit:
+          type: string
+          example: steps
+        IsActive:
+          type: boolean
+          description: Catalogue availability, not a user-specific enabled state.
+          example: true
+        SortOrder:
+          type: integer
+          description: Ascending catalogue display order.
+          example: 2
+        CreatedAt:
+          type: string
+          format: date-time
+    TaskListResponse:
+      type: array
+      description: Bare array without a data envelope.
+      items:
+        $ref: '#/components/schemas/Task'
     Weekday:
       type: string
       enum: [sunday, monday, tuesday, wednesday, thursday, friday, saturday]

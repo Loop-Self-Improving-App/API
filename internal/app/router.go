@@ -12,6 +12,7 @@ import (
 	"loop.com/server/internal/health"
 	"loop.com/server/internal/httpx"
 	"loop.com/server/internal/onboarding"
+	"loop.com/server/internal/task"
 	"loop.com/server/internal/user"
 )
 
@@ -40,6 +41,7 @@ func (app *Application) Router() http.Handler {
 		user.RegisterRoutes(r, app.userHandler, app.jwtService)
 		onboarding.RegisterRoutes(r, app.onboardingHandler, app.jwtService)
 		alarm.RegisterRoutes(r, app.alarmHandler, app.jwtService)
+		task.RegisterRoutes(r, app.taskHandler, app.jwtService)
 	})
 
 	return r
