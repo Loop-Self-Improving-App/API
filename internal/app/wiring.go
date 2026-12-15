@@ -10,6 +10,7 @@ import (
 	"loop.com/server/internal/health"
 	"loop.com/server/internal/onboarding"
 	platformAuth "loop.com/server/internal/platform/auth"
+	"loop.com/server/internal/task"
 	"loop.com/server/internal/user"
 )
 
@@ -23,6 +24,7 @@ func newApplication(
 	userRepository := user.NewRepository(db, logger)
 	onboardingRepository := onboarding.NewRepository(db, logger)
 	alarmRepository := alarm.NewRepository(db, logger)
+	taskRepository := task.NewRepository(db, logger)
 
 	// Authentication infrastructure: JWT handling and transactional account setup.
 	jwtService := platformAuth.NewJWTService(cfg.JWT)
@@ -46,6 +48,7 @@ func newApplication(
 		userHandler:       user.NewHandler(userService),
 		onboardingHandler: onboarding.NewHandler(onboardingService),
 		alarmHandler:      alarm.NewHandler(alarmService),
+		taskHandler:       task.NewHandler(taskRepository),
 
 		// JWT dependency used to protect routes during router registration.
 		jwtService: jwtService,
