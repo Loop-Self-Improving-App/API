@@ -9,7 +9,10 @@ POSTGRES_PASSWORD ?= root
 POSTGRES_CONTAINER ?= go-postgres
 
 # if this func exists we ensure that it will run the make function we have created
-.PHONY: image container start run db-run
+.PHONY: image container start run db-run seed
+
+seed:
+	docker compose exec backend go run ./cmd/seed
 
 network:
 	docker network inspect "$(NETWORK_NAME)" >/dev/null 2>&1 || \
