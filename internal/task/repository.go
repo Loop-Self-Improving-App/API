@@ -81,7 +81,6 @@ func lockPoolOwner(db *gorm.DB, userID uint) error {
 	return err
 }
 
-
 func replacePoolSelections(db *gorm.DB, userID uint, selections []UserTaskSelection) error {
 	if err := db.Where("user_id = ?", userID).Delete(&UserTaskSelection{}).Error; err != nil {
 		return err

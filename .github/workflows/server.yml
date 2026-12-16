@@ -31,15 +31,6 @@ jobs:
           go-version-file: ./go.mod
           cache-dependency-path: ./go.sum
 
-      - name: Checkout pinned iOS contract source
-        if: hashFiles('internal/onboarding/contract_test.go') != ''
-        uses: actions/checkout@v5
-        with:
-          repository: Loop-Self-Improving-App/IOS
-          ref: ${{ vars.IOS_CONTRACT_REF || 'a1c72da2df696aac735a87e008a12ef9f2c7235c' }}
-          path: .contract/ios
-          persist-credentials: false
-
       - name: Validate Server
         run: |
           test -z "$(gofmt -l .)"
