@@ -8,9 +8,10 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	platformerrors "loop.com/server/internal/platform/errors"
 )
 
-var ErrAlreadyCompleted = errors.New("onboarding already completed")
+var ErrAlreadyCompleted = platformerrors.OnboardingCompleted
 
 type Repository struct {
 	db     *gorm.DB
@@ -48,8 +49,7 @@ func (r *Repository) Update(
 	}
 
 	if result.RowsAffected == 0 {
-		var existing Onboarding
-		if err := r.db.WithContext(ctx).Where("user_id = ?", userID).First(&existing).Error; err != nil {
+		if _, err := r.findByUserID(ctx, userID); err != nil {
 			return err
 		}
 		return ErrAlreadyCompleted
@@ -81,9 +81,21 @@ func (r *Repository) Complete(
 
 	if result.RowsAffected == 0 {
 		// An existing row means a previous completion won. Preserve it on retries.
-		var existing Onboarding
-		return r.db.WithContext(ctx).Where("user_id = ?", userID).First(&existing).Error
+		_, err := r.findByUserID(ctx, userID)
+		return err
 	}
 
 	return nil
+}
+
+func (r *Repository) findByUserID(ctx context.Context, userID uint) (*Onboarding, error) {
+	var existing Onboarding
+	err := r.db.WithContext(ctx).Where("user_id = ?", userID).First(&existing).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, platformerrors.OnboardingNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &existing, nil
 }

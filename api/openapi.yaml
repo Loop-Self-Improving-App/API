@@ -19,7 +19,7 @@ tags:
   - name: Authentication
     description: Browser-based OAuth login and provider callbacks. No Bearer token required.
   - name: Users
-    description: Authenticated user information.
+    description: Authenticated user information and personal task pool.
   - name: Onboarding
     description: |
       Account-owned draft saving and final-answer submission. Ownership comes
@@ -31,8 +31,8 @@ tags:
       behaves exactly like one that does not exist (404).
   - name: Tasks
     description: |
-      Shared wake-up task catalogue. Requires authentication but does not return
-      personal task selections. Categories and difficulty levels are not used.
+      Shared wake-up task catalogue.
+      Categories and difficulty levels are not used.
 security: []
 paths:
   /health/live:
@@ -144,7 +144,7 @@ paths:
               example:
                 error:
                   code: authentication_failed
-                  message: state token mismatch
+                  message: Could not verify authentication
         '500':
           description: The user could not be authenticated locally or a JWT could not be issued.
           content:
@@ -524,6 +524,122 @@ paths:
           $ref: '#/components/responses/AlarmNotFound'
         '500':
           $ref: '#/components/responses/AlarmFailure'
+  /api/v1/users/me/task-pool:
+    get:
+      operationId: getTaskPool
+      tags:
+        - Users
+      summary: Get the authenticated user's task pool
+      description: |
+        Returns the user's selected catalogue tasks, ordered by sortOrder then
+        id ascending. The response contains full task objects, including inactive
+        entries. A user who has not saved a pool yet receives data = [].
+        Ownership comes from the Bearer token. Responses use Cache-Control: no-store.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The user's available selected tasks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/TaskPoolFailure'
+    put:
+      operationId: updateTaskPool
+      tags:
+        - Users
+      summary: Update the authenticated user's task pool
+      description: |
+        Send the complete desired set of task IDs after adding or removing tasks.
+        The list must contain at least one task ID; empty, missing and null lists
+        are rejected. Included tasks are selected and omitted tasks are removed.
+        Duplicate IDs produce one selection. Catalogue availability does not
+        restrict the pool; the database enforces that referenced tasks exist.
+
+        Saving replaces the stored selection atomically. Failed saves leave the
+        previous selection intact. Input order is not stored; responses use
+        catalogue display order. The shared catalogue and other users' pools
+        are unchanged.
+
+        Ownership comes from the Bearer token; do not send a user ID.
+        Returns the resulting pool using the same shape as GET, with
+        Cache-Control: no-store. This does not assign a morning task.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTaskPoolRequest'
+            examples:
+              selectTasks:
+                value:
+                  taskIds: [1, 3]
+      responses:
+        '200':
+          description: The resulting pool, ordered by sortOrder then id ascending.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskListResponse'
+        '400':
+          $ref: '#/components/responses/InvalidTaskPoolBody'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: The authenticated account no longer exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: user_not_found
+                  message: User not found
+        '413':
+          description: The request body exceeds 1048576 bytes (1 MiB).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: invalid_request_body
+                  message: Request body must not be larger than 1048576 bytes
+        '415':
+          description: A supplied Content-Type is not application/json. A missing header is permitted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: invalid_request_body
+                  message: Content-Type header is not application/json
+        '422':
+          description: taskIds is empty, missing or null, or references unknown tasks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalidSelection:
+                  value:
+                    error:
+                      code: invalid_task_ids
+                      message: Every task ID must refer to a catalogue task
+                missingIDs:
+                  value:
+                    error:
+                      code: empty_task_pool
+                      message: Task pool must contain at least one task
+        '500':
+          $ref: '#/components/responses/TaskPoolFailure'
   /api/v1/tasks:
     get:
       operationId: listTasks
@@ -531,28 +647,25 @@ paths:
         - Tasks
       summary: List the wake-up task catalogue
       description: |
-        Returns all catalogue tasks ordered by SortOrder ascending, including
-        inactive tasks. Tasks with equal SortOrder have no guaranteed relative
+        Returns all catalogue tasks ordered by sortOrder ascending, including
+        inactive tasks. Tasks with equal sortOrder have no guaranteed relative
         order. There are no pagination or filtering parameters.
 
-        The current handler returns a bare JSON-encoded array, not a data
-        envelope, and uses the exported Go field names shown in the Task schema.
-        It does not explicitly set Content-Type; the HTTP server currently
-        serves successful responses as text/plain; charset=utf-8. Errors use
-        application/json. Both /api/v1/tasks and /api/v1/tasks/ are accepted.
+        Returns application/json with an array directly in data and lower camel case
+        field names. Both /api/v1/tasks and /api/v1/tasks/ are accepted.
 
-        AssetKey is relative to the configured CDN origin path, not a full URL
+        assetKey is relative to the configured CDN origin path, not a full URL
         or a bucket-root path. The endpoint does not generate image URLs.
-        IsActive describes catalogue availability, not whether the current
+        isActive describes catalogue availability, not whether the current
         user has enabled a task. This endpoint neither changes personal
         selections nor assigns a morning task.
       security:
         - bearerAuth: []
       responses:
         '200':
-          description: The shared task catalogue. An empty catalogue is returned as [].
+          description: The shared task catalogue. An empty catalogue is returned as data = [].
           content:
-            text/plain:
+            application/json:
               schema:
                 $ref: '#/components/schemas/TaskListResponse'
               examples:
@@ -560,53 +673,55 @@ paths:
                   summary: The four seeded tasks in display order
                   description: IDs and creation timestamps are illustrative, not fixed seed values.
                   value:
-                    - ID: 1
-                      Slug: get-up
-                      Name: Get Up
-                      Description: Walk 20 steps
-                      AssetKey: TaskGetUp.svg
-                      VerificationType: step_count
-                      DefaultTarget: 20
-                      TargetUnit: steps
-                      IsActive: true
-                      SortOrder: 1
-                      CreatedAt: '2026-12-15T08:00:00Z'
-                    - ID: 2
-                      Slug: walk
-                      Name: Walk
-                      Description: 300 steps
-                      AssetKey: TaskWalk.svg
-                      VerificationType: step_count
-                      DefaultTarget: 300
-                      TargetUnit: steps
-                      IsActive: true
-                      SortOrder: 2
-                      CreatedAt: '2026-12-15T08:00:00Z'
-                    - ID: 3
-                      Slug: body
-                      Name: Body Start
-                      Description: 20 squats, phone in hand
-                      AssetKey: TaskBody.svg
-                      VerificationType: squat_count
-                      DefaultTarget: 20
-                      TargetUnit: repetitions
-                      IsActive: true
-                      SortOrder: 3
-                      CreatedAt: '2026-12-15T08:00:00Z'
-                    - ID: 4
-                      Slug: mental
-                      Name: Mental Start
-                      Description: 5 puzzles
-                      AssetKey: TaskMental.svg
-                      VerificationType: puzzle_count
-                      DefaultTarget: 5
-                      TargetUnit: puzzles
-                      IsActive: true
-                      SortOrder: 4
-                      CreatedAt: '2026-12-15T08:00:00Z'
+                    data:
+                      - id: 1
+                        slug: get-up
+                        name: Get Up
+                        description: Walk 20 steps
+                        assetKey: TaskGetUp.png
+                        verificationType: step_count
+                        defaultTarget: 20
+                        targetUnit: steps
+                        isActive: true
+                        sortOrder: 1
+                        createdAt: '2026-12-15T08:00:00Z'
+                      - id: 2
+                        slug: walk
+                        name: Walk
+                        description: 300 steps
+                        assetKey: TaskWalk.png
+                        verificationType: step_count
+                        defaultTarget: 300
+                        targetUnit: steps
+                        isActive: true
+                        sortOrder: 2
+                        createdAt: '2026-12-15T08:00:00Z'
+                      - id: 3
+                        slug: body
+                        name: Body Start
+                        description: 20 squats, phone in hand
+                        assetKey: TaskBody.png
+                        verificationType: squat_count
+                        defaultTarget: 20
+                        targetUnit: repetitions
+                        isActive: true
+                        sortOrder: 3
+                        createdAt: '2026-12-15T08:00:00Z'
+                      - id: 4
+                        slug: mental
+                        name: Mental Start
+                        description: 5 puzzles
+                        assetKey: TaskMental.png
+                        verificationType: puzzle_count
+                        defaultTarget: 5
+                        targetUnit: puzzles
+                        isActive: true
+                        sortOrder: 4
+                        createdAt: '2026-12-15T08:00:00Z'
                 emptyCatalogue:
                   summary: No tasks have been seeded
-                  value: []
+                  value:
+                    data: []
         '401':
           $ref: '#/components/responses/Unauthorized'
         '500':
@@ -638,10 +753,28 @@ components:
       bearerFormat: JWT
       description: Enter the JWT only, without the Bearer prefix.
   responses:
+    TaskPoolFailure:
+      description: The user's task pool could not be loaded or replaced.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: task_pool_failed
+              message: Could not process task pool
+    InvalidTaskPoolBody:
+      description: The body is empty, malformed, contains unknown fields or invalid types, or has trailing JSON content.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: invalid_request_body
+              message: Request body must not be empty
     TaskFailure:
-      description: |
-        The task catalogue could not be loaded. The current handler returns the
-        database error text as the message; its wording depends on the failure.
+      description: The task catalogue could not be loaded.
       content:
         application/json:
           schema:
@@ -649,7 +782,7 @@ components:
           example:
             error:
               code: failed_to_get_tasks
-              message: 'ERROR: relation "tasks" does not exist (SQLSTATE 42P01)'
+              message: Could not load tasks
     Unauthorized:
       description: The Bearer token is missing, invalid, or expired.
       content:
@@ -839,68 +972,86 @@ components:
               code: onboarding_save_failed
               message: Could not save onboarding
   schemas:
+    UpdateTaskPoolRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - taskIds
+      properties:
+        taskIds:
+          type: array
+          description: Complete desired pool. Must contain at least one task ID; duplicate IDs are stored once.
+          minItems: 1
+          items:
+            type: integer
+            minimum: 1
+          example: [1, 3]
     Task:
       type: object
       description: |
         Shared catalogue entry, matching the current task.Task JSON output.
-        Field names are case-sensitive. VerificationType and TargetUnit are
+        Field names are lower camel case. verificationType and targetUnit are
         metadata strings, not validated enums; the examples show seeded values.
       required:
-        - ID
-        - Slug
-        - Name
-        - Description
-        - AssetKey
-        - VerificationType
-        - DefaultTarget
-        - TargetUnit
-        - IsActive
-        - SortOrder
-        - CreatedAt
+        - id
+        - slug
+        - name
+        - description
+        - assetKey
+        - verificationType
+        - defaultTarget
+        - targetUnit
+        - isActive
+        - sortOrder
+        - createdAt
       properties:
-        ID:
+        id:
           type: integer
           minimum: 0
           example: 1
-        Slug:
+        slug:
           type: string
           description: Unique, stable catalogue identifier used when seeding.
           example: walk
-        Name:
+        name:
           type: string
           example: Walk
-        Description:
+        description:
           type: string
           example: 300 steps
-        AssetKey:
+        assetKey:
           type: string
           description: Case-sensitive asset path relative to the CDN origin path.
-          example: TaskWalk.svg
-        VerificationType:
+          example: TaskWalk.png
+        verificationType:
           type: string
           example: step_count
-        DefaultTarget:
+        defaultTarget:
           type: integer
           example: 300
-        TargetUnit:
+        targetUnit:
           type: string
           example: steps
-        IsActive:
+        isActive:
           type: boolean
           description: Catalogue availability, not a user-specific enabled state.
           example: true
-        SortOrder:
+        sortOrder:
           type: integer
           description: Ascending catalogue display order.
           example: 2
-        CreatedAt:
+        createdAt:
           type: string
           format: date-time
     TaskListResponse:
-      type: array
-      description: Bare array without a data envelope.
-      items:
-        $ref: '#/components/schemas/Task'
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Task'
     Weekday:
       type: string
       enum: [sunday, monday, tuesday, wednesday, thursday, friday, saturday]
@@ -1131,35 +1282,43 @@ components:
         - data
       properties:
         data:
-          $ref: '#/components/schemas/User'
+          type: object
+          required:
+            - user
+            - requiresOnboarding
+          properties:
+            user:
+              $ref: '#/components/schemas/User'
+            requiresOnboarding:
+              type: boolean
     User:
       type: object
       description: Field names match the current Go user model's JSON output.
       required:
-        - ID
-        - Email
-        - Name
-        - AvatarURL
-        - CreatedAt
-        - UpdatedAt
+        - id
+        - email
+        - name
+        - avatarUrl
+        - createdAt
+        - updatedAt
       properties:
-        ID:
+        id:
           type: integer
           minimum: 0
           example: 1
-        Email:
+        email:
           type: string
           example: user@example.com
-        Name:
+        name:
           type: string
           example: Alex
-        AvatarURL:
+        avatarUrl:
           type: string
           example: https://example.com/avatar.png
-        CreatedAt:
+        createdAt:
           type: string
           format: date-time
-        UpdatedAt:
+        updatedAt:
           type: string
           format: date-time
     ErrorResponse:

@@ -35,6 +35,7 @@ func newApplication(
 	authService := auth.NewService(userService, transactions, jwtService)
 	onboardingService := onboarding.NewService(onboardingRepository)
 	alarmService := alarm.NewService(alarmRepository)
+	taskService := task.NewService(taskRepository)
 
 	return &Application{
 		// Shared application dependencies.
@@ -48,7 +49,7 @@ func newApplication(
 		userHandler:       user.NewHandler(userService),
 		onboardingHandler: onboarding.NewHandler(onboardingService),
 		alarmHandler:      alarm.NewHandler(alarmService),
-		taskHandler:       task.NewHandler(taskRepository),
+		taskHandler:       task.NewHandler(taskService),
 
 		// JWT dependency used to protect routes during router registration.
 		jwtService: jwtService,

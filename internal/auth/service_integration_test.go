@@ -167,3 +167,71 @@ func TestReturningUserKeepsAccountAndOnboarding(t *testing.T) {
 	require.Equal(t, answers, saved.Answers)
 
 }
+
+func TestAuthenticateKeepsDifferentProvidersSeparate(t *testing.T) {
+	db, service, jwt := testutil.AuthFixture(t)
+	var userIDs []uint
+	for _, provider := range []string{"google", "apple"} {
+		rawToken, err := service.Authenticate(context.Background(), user.AuthIdentity{
+			Provider: provider, ProviderUserID: "shared-provider-id",
+		}, user.User{Email: provider + "@example.com", Name: provider})
+		require.NoError(t, err)
+
+		token, err := jwt.ValidateToken(rawToken)
+		require.NoError(t, err)
+
+		id, err := jwt.ExtractUserID(token)
+		require.NoError(t, err)
+
+		userIDs = append(userIDs, id)
+	}
+	require.NotEqual(t, userIDs[0], userIDs[1])
+
+	for _, model := range []any{&user.User{}, &user.AuthIdentity{}, &onboarding.Onboarding{}} {
+		var count int64
+		require.NoError(t, db.Model(model).Count(&count).Error)
+		require.EqualValues(t, 2, count)
+	}
+}
+
+func TestAuthenticateRollsBackWhenIdentityCannotBeSaved(t *testing.T) {
+	db, service, _ := testutil.AuthFixture(t)
+	require.NoError(t, db.Exec(`ALTER TABLE auth_identities ADD CONSTRAINT test_reject_identity CHECK (false)`).Error)
+
+	token, err := service.Authenticate(context.Background(), user.AuthIdentity{
+		Provider: "google", ProviderUserID: "rejected-identity",
+	}, user.User{Email: "rejected@example.com"})
+	require.ErrorContains(t, err, "test_reject_identity")
+	require.Empty(t, token)
+
+	for _, model := range []any{&user.User{}, &user.AuthIdentity{}, &onboarding.Onboarding{}} {
+		var count int64
+		require.NoError(t, db.Model(model).Count(&count).Error)
+		require.Zero(t, count)
+	}
+}
+
+func TestAuthenticatePropagatesCanceledRequestsAndDatabaseFailures(t *testing.T) {
+	db, service, _ := testutil.AuthFixture(t)
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	identity := user.AuthIdentity{Provider: "google", ProviderUserID: "canceled-sign-in"}
+	profile := user.User{Email: "canceled@example.com"}
+
+	token, err := service.Authenticate(canceled, identity, profile)
+	require.ErrorIs(t, err, context.Canceled)
+	require.Empty(t, token)
+
+	for _, model := range []any{&user.User{}, &user.AuthIdentity{}, &onboarding.Onboarding{}} {
+		var count int64
+		require.NoError(t, db.Model(model).Count(&count).Error)
+		require.Zero(t, count)
+	}
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	require.NoError(t, sqlDB.Close())
+
+	token, err = service.Authenticate(context.Background(), identity, profile)
+	require.Error(t, err)
+	require.Empty(t, token)
+}

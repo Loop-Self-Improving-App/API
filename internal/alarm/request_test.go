@@ -100,6 +100,7 @@ func TestInvalidAlarmRequestsAreRejected(t *testing.T) {
 			var malformed *httpx.MalformedRequest
 			require.True(t, errors.As(err, &malformed), "expected a MalformedRequest, got %v", err)
 			require.Equal(t, tt.status, malformed.Status)
+
 			if tt.message != "" {
 				require.Equal(t, tt.message, malformed.Message)
 			}
