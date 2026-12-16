@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/markbates/goth/gothic"
 	"loop.com/server/internal/httpx"
+	platformerrors "loop.com/server/internal/platform/errors"
 	"loop.com/server/internal/user"
 )
 
@@ -28,12 +29,7 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 	data, err := gothic.CompleteUserAuth(w, withProvider(r))
 
 	if err != nil {
-		httpx.Error(
-			w,
-			http.StatusUnauthorized,
-			"authentication_failed",
-			err.Error(),
-		)
+		httpx.WriteError(w, err, platformerrors.AuthenticationRejected)
 		return
 	}
 
@@ -54,12 +50,7 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 		user,
 	)
 	if err != nil {
-		httpx.Error(
-			w,
-			http.StatusInternalServerError,
-			"authentication_failed",
-			err.Error(),
-		)
+		httpx.WriteError(w, err, platformerrors.AuthenticationFailed)
 		return
 	}
 

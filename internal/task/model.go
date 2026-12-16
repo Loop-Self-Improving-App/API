@@ -7,18 +7,18 @@ import (
 )
 
 type Task struct {
-	ID               uint   `gorm:"primaryKey"`
-	Slug             string `gorm:"not null;uniqueIndex"`
-	Name             string `gorm:"not null"`
-	Description      string `gorm:"not null"`
-	AssetKey         string `gorm:"not null"`
-	VerificationType string `gorm:"not null"`
-	DefaultTarget    int    `gorm:"not null"`
-	TargetUnit       string `gorm:"not null"`
-	IsActive         bool   `gorm:"not null"`
-	SortOrder        int    `gorm:"not null"`
+	ID               uint   `gorm:"primaryKey" json:"id"`
+	Slug             string `gorm:"not null;uniqueIndex" json:"slug"`
+	Name             string `gorm:"not null" json:"name"`
+	Description      string `gorm:"not null" json:"description"`
+	AssetKey         string `gorm:"not null" json:"assetKey"`
+	VerificationType string `gorm:"not null" json:"verificationType"`
+	DefaultTarget    int    `gorm:"not null" json:"defaultTarget"`
+	TargetUnit       string `gorm:"not null" json:"targetUnit"`
+	IsActive         bool   `gorm:"not null" json:"isActive"`
+	SortOrder        int    `gorm:"not null" json:"sortOrder"`
 
-	CreatedAt time.Time
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 type UserTaskSelection struct {

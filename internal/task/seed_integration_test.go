@@ -26,10 +26,10 @@ func TestSeedCreatesIOSCatalogueAndPreservesSelectionsOnRerun(t *testing.T) {
 		slug, name, description, asset, verification, unit string
 		target                                             int
 	}{
-		{"get-up", "Get Up", "Walk 20 steps", "TaskGetUp.svg", "step_count", "steps", 20},
-		{"walk", "Walk", "300 steps", "TaskWalk.svg", "step_count", "steps", 300},
-		{"body", "Body Start", "20 squats, phone in hand", "TaskBody.svg", "squat_count", "repetitions", 20},
-		{"mental", "Mental Start", "5 puzzles", "TaskMental.svg", "puzzle_count", "puzzles", 5},
+		{"get-up", "Get Up", "Walk 20 steps", "TaskGetUp.png", "step_count", "steps", 20},
+		{"walk", "Walk", "300 steps", "TaskWalk.png", "step_count", "steps", 300},
+		{"body", "Body Start", "20 squats, phone in hand", "TaskBody.png", "squat_count", "repetitions", 20},
+		{"mental", "Mental Start", "5 puzzles", "TaskMental.png", "puzzle_count", "puzzles", 5},
 	}
 	for i, want := range expected {
 		got := tasks[i]
@@ -48,11 +48,13 @@ func TestSeedCreatesIOSCatalogueAndPreservesSelectionsOnRerun(t *testing.T) {
 
 	account := user.User{Email: "tasks@example.com", Name: "Task User"}
 	require.NoError(t, db.Create(&account).Error)
+
 	selections := []task.UserTaskSelection{
 		{UserID: account.ID, TaskID: tasks[0].ID, IsEnabled: true, SelectedAt: time.Now().UTC()},
 		{UserID: account.ID, TaskID: tasks[1].ID, IsEnabled: false, SelectedAt: time.Now().UTC()},
 	}
 	require.NoError(t, db.Create(&selections).Error)
+
 	var originalSelections []task.UserTaskSelection
 	require.NoError(t, db.Order("id").Find(&originalSelections).Error)
 

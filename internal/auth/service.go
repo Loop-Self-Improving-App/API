@@ -5,17 +5,37 @@ import (
 	"encoding/json"
 
 	"loop.com/server/internal/onboarding"
-	platformAuth "loop.com/server/internal/platform/auth"
 	userModel "loop.com/server/internal/user"
 )
 
-type Service struct {
-	users        *userModel.Service
-	transactions *Transactions
-	jwt          *platformAuth.JWTService
+type userFinder interface {
+	FindFromOAuth(context.Context, string, string) (*userModel.User, error)
 }
 
-func NewService(users *userModel.Service, transactions *Transactions, jwt *platformAuth.JWTService) *Service {
+type accountWriter interface {
+	Create(context.Context, *userModel.User) error
+	CreateAuthIdentity(context.Context, *userModel.AuthIdentity) error
+}
+
+type onboardingWriter interface {
+	Create(context.Context, *onboarding.Onboarding) error
+}
+
+type transactionRunner interface {
+	Run(context.Context, func(accountWriter, onboardingWriter) error) error
+}
+
+type tokenIssuer interface {
+	GenerateToken(uint) (string, error)
+}
+
+type Service struct {
+	users        userFinder
+	transactions transactionRunner
+	jwt          tokenIssuer
+}
+
+func NewService(users userFinder, transactions transactionRunner, jwt tokenIssuer) *Service {
 	return &Service{
 		users:        users,
 		transactions: transactions,
@@ -36,8 +56,8 @@ func (s *Service) Authenticate(
 	}
 
 	err = s.transactions.Run(ctx, func(
-		users *userModel.Repository,
-		onboardings *onboarding.Repository,
+		users accountWriter,
+		onboardings onboardingWriter,
 	) error {
 		if err := users.Create(ctx, &user); err != nil {
 			return err

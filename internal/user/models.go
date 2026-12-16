@@ -4,12 +4,12 @@ import "time"
 
 // The account inside the application
 type User struct {
-	ID        uint `gorm:"primaryKey"`
-	Email     string
-	Name      string
-	AvatarURL string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	Email     string    `json:"email"`
+	Name      string    `json:"name"`
+	AvatarURL string    `json:"avatarUrl"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // The Provider identity associated with the user, Google, Apple, etc.

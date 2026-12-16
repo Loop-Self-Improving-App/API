@@ -4,11 +4,17 @@ import (
 	"context"
 )
 
-type Service struct {
-	repo *Repository
+type userRepository interface {
+	FindAuthIdentity(context.Context, string, string) (*AuthIdentity, error)
+	FindById(context.Context, uint) (*User, error)
+	HasCompletedOnboarding(context.Context, uint) (bool, error)
 }
 
-func NewService(repo *Repository) *Service {
+type Service struct {
+	repo userRepository
+}
+
+func NewService(repo userRepository) *Service {
 	return &Service{
 		repo: repo,
 	}
