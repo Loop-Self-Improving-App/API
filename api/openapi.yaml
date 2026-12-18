@@ -191,6 +191,72 @@ paths:
                 error:
                   code: user_lookup_failed
                   message: Could not load user
+    patch:
+      operationId: updateCurrentUser
+      tags:
+        - Users
+      summary: Set the authenticated user's morning lock duration
+      description: |
+        Sets morningWindowMin to 30, 45, or 60 minutes. The value is required;
+        null is rejected. Ownership comes from the Bearer token. Other profile
+        fields are preserved. Save this setting before completing onboarding.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+      responses:
+        '200':
+          description: The updated user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+        '400':
+          description: Malformed JSON or unknown fields.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: The authenticated user no longer exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: The request body exceeds 1 MiB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: A supplied Content-Type must be application/json.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: morningWindowMin is missing, null, or outside 30, 45, and 60.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The user could not be updated (user_update_failed).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/onboarding/update:
     patch:
       operationId: updateOnboarding
@@ -292,6 +358,9 @@ paths:
         save is not required. Answers are stored as submitted; the server does
         not validate question IDs, choices, completeness, or step values.
 
+        First save a morningWindowMin of 30, 45, or 60 using PATCH /api/v1/users/me.
+        An incomplete onboarding cannot be completed without this choice (422).
+
         A repeated completion succeeds without changing the original final
         answers, step, or completion timestamp. Concurrent completions preserve
         the first successful snapshot, and later draft saves cannot overwrite it.
@@ -339,6 +408,16 @@ paths:
           $ref: '#/components/responses/OnboardingBodyTooLarge'
         '415':
           $ref: '#/components/responses/OnboardingUnsupportedMediaType'
+        '422':
+          description: A morning lock duration has not been selected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: morning_window_required
+                  message: Choose a morning window of 30, 45, or 60 minutes before completing onboarding
         '500':
           $ref: '#/components/responses/OnboardingFailure'
   /api/v1/alarms:
@@ -972,6 +1051,15 @@ components:
               code: onboarding_save_failed
               message: Could not save onboarding
   schemas:
+    UpdateUserRequest:
+      type: object
+      additionalProperties: false
+      required: [morningWindowMin]
+      properties:
+        morningWindowMin:
+          type: integer
+          enum: [30, 45, 60]
+          example: 45
     UpdateTaskPoolRequest:
       type: object
       additionalProperties: false
@@ -1299,6 +1387,7 @@ components:
         - email
         - name
         - avatarUrl
+        - morningWindowMin
         - createdAt
         - updatedAt
       properties:
@@ -1315,6 +1404,12 @@ components:
         avatarUrl:
           type: string
           example: https://example.com/avatar.png
+        morningWindowMin:
+          type: integer
+          nullable: true
+          enum: [30, 45, 60, null]
+          description: Morning lock duration in minutes; null until chosen during onboarding.
+          example: 45
         createdAt:
           type: string
           format: date-time

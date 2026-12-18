@@ -44,6 +44,7 @@ func (h *Handler) GetAlarm(w http.ResponseWriter, r *http.Request) {
 	}
 
 	alarmID, err := strconv.ParseUint(chi.URLParam(r, "alarmID"), 10, 64)
+
 	if err != nil {
 		httpx.WriteError(w, platformerrors.InvalidAlarmID)
 		return

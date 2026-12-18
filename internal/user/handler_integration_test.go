@@ -93,3 +93,29 @@ func TestUserHandlerReportsLookupFailures(t *testing.T) {
 	require.Equal(t, "user_lookup_failed", failure.Code)
 	require.Equal(t, "Could not load user", failure.Message)
 }
+
+func TestUpdateUserPersistsSettingsAndPreservesProfileFields(t *testing.T) {
+	api, account, token, _ := newUserAPI(t)
+	other := user.User{Email: "other-update@example.com"}
+	require.NoError(t, api.DB.Create(&other).Error)
+	for _, body := range []string{`{"morningWindowMin":30}`, `{"morningWindowMin":45}`, `{"morningWindowMin":60}`} {
+		response := api.Do(http.MethodPatch, "/users/me", token, body)
+		require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+		updated := testutil.DecodeData[user.User](t, response)
+		require.NotNil(t, updated.MorningWindowMin)
+		require.Equal(t, account.ID, updated.ID)
+		require.Equal(t, account.Name, updated.Name)
+		require.Equal(t, account.Email, updated.Email)
+		require.Equal(t, account.AvatarURL, updated.AvatarURL)
+		require.True(t, account.CreatedAt.Equal(updated.CreatedAt))
+		require.NoError(t, api.DB.First(&account, account.ID).Error)
+		require.Equal(t, *updated.MorningWindowMin, *account.MorningWindowMin)
+	}
+	require.Equal(t, 60, *account.MorningWindowMin)
+	require.NoError(t, api.DB.First(&other, other.ID).Error)
+	require.Nil(t, other.MorningWindowMin)
+	for _, body := range []string{`{"morningWindowMin":45,"id":2}`, `{"morningWindowMin":45,"createdAt":"2020-01-01T00:00:00Z"}`} {
+		response := api.Do(http.MethodPatch, "/users/me", token, body)
+		require.Equal(t, http.StatusBadRequest, response.Code)
+	}
+}

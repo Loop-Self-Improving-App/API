@@ -44,6 +44,10 @@ func TestOnboardingServiceSavesDraftCompletesAndPreservesOtherUsers(t *testing.T
 	require.Empty(t, saved.Answers)
 	require.Zero(t, saved.CurrentStep)
 
+	require.ErrorIs(t, service.CompleteOnboarding(ctx, accounts[0].ID, draft), platformerrors.MorningWindowRequired)
+	require.NoError(t, db.First(&saved, saved.ID).Error)
+	require.Nil(t, saved.CompletedAt)
+	require.NoError(t, db.Model(&accounts[0]).Update("morning_window_min", 45).Error)
 	require.NoError(t, service.CompleteOnboarding(ctx, accounts[0].ID, draft))
 
 	var completed onboarding.Onboarding

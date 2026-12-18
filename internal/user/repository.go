@@ -5,6 +5,8 @@ import (
 	"log/slog"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+	platformerrors "loop.com/server/internal/platform/errors"
 )
 
 type Repository struct {
@@ -74,4 +76,24 @@ func (r *Repository) HasCompletedOnboarding(ctx context.Context, userID uint) (b
 		Error
 
 	return count > 0, err
+}
+
+func (r *Repository) Update(ctx context.Context, userID uint, data UpdateUserRequest) (*User, error) {
+	var account User
+
+	result := r.db.WithContext(ctx).
+		Model(&account).
+		Clauses(clause.Returning{}).
+		Where("id = ?", userID).
+		Updates(data)
+
+	if result.Error != nil {
+		return nil, result.Error
+	}
+
+	if result.RowsAffected == 0 {
+		return nil, platformerrors.UserNotFound
+	}
+
+	return &account, nil
 }

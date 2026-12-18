@@ -4,10 +4,14 @@ import "time"
 
 // The account inside the application
 type User struct {
-	ID        uint      `gorm:"primaryKey" json:"id"`
-	Email     string    `json:"email"`
-	Name      string    `json:"name"`
-	AvatarURL string    `json:"avatarUrl"`
+	ID        uint   `gorm:"primaryKey" json:"id"`
+	Email     string `json:"email"`
+	Name      string `json:"name"`
+	AvatarURL string `json:"avatarUrl"`
+
+	// Nil means the user has not selected a duration during onboarding yet.
+	MorningWindowMin *int `gorm:"check:chk_users_morning_window_min,morning_window_min IN (30, 45, 60)" json:"morningWindowMin"`
+
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
@@ -24,4 +28,8 @@ type AuthIdentity struct {
 
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+type UpdateUserRequest struct {
+	MorningWindowMin int `json:"morningWindowMin" validate:"oneof=30 45 60"`
 }

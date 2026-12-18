@@ -77,6 +77,9 @@ func TestUserServicePropagatesCanceledRequestsAndDatabaseFailures(t *testing.T) 
 	_, err = service.HasCompletedOnboarding(canceled, 1)
 	require.ErrorIs(t, err, context.Canceled)
 
+	_, err = service.UpdateUser(canceled, 1, user.UpdateUserRequest{MorningWindowMin: 45})
+	require.ErrorIs(t, err, context.Canceled)
+
 	sqlDB, err := db.DB()
 	require.NoError(t, err)
 	require.NoError(t, sqlDB.Close())
@@ -88,5 +91,8 @@ func TestUserServicePropagatesCanceledRequestsAndDatabaseFailures(t *testing.T) 
 	require.Error(t, err)
 
 	_, err = service.HasCompletedOnboarding(context.Background(), 1)
+	require.Error(t, err)
+
+	_, err = service.UpdateUser(context.Background(), 1, user.UpdateUserRequest{MorningWindowMin: 45})
 	require.Error(t, err)
 }
