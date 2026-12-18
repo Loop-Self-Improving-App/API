@@ -68,6 +68,7 @@ func (r *Repository) Complete(
 	result := r.db.WithContext(ctx).
 		Model(&Onboarding{}).
 		Where("user_id = ? AND completed_at IS NULL", userID).
+		Where("EXISTS (SELECT 1 FROM users WHERE users.id = onboardings.user_id AND users.morning_window_min IN (30, 45, 60))").
 		Select("Answers", "CurrentStep", "CompletedAt", "UpdatedAt").
 		Updates(&Onboarding{
 			Answers:     answers,
@@ -80,9 +81,14 @@ func (r *Repository) Complete(
 	}
 
 	if result.RowsAffected == 0 {
-		// An existing row means a previous completion won. Preserve it on retries.
-		_, err := r.findByUserID(ctx, userID)
-		return err
+		existing, err := r.findByUserID(ctx, userID)
+		if err != nil {
+			return err
+		}
+		if existing.CompletedAt == nil {
+			return platformerrors.MorningWindowRequired
+		}
+		return nil
 	}
 
 	return nil

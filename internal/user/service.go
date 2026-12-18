@@ -1,20 +1,12 @@
 package user
 
-import (
-	"context"
-)
-
-type userRepository interface {
-	FindAuthIdentity(context.Context, string, string) (*AuthIdentity, error)
-	FindById(context.Context, uint) (*User, error)
-	HasCompletedOnboarding(context.Context, uint) (bool, error)
-}
+import "context"
 
 type Service struct {
-	repo userRepository
+	repo *Repository
 }
 
-func NewService(repo userRepository) *Service {
+func NewService(repo *Repository) *Service {
 	return &Service{
 		repo: repo,
 	}
@@ -46,4 +38,8 @@ func (s *Service) FindByID(ctx context.Context, userID uint) (*User, error) {
 
 func (s *Service) HasCompletedOnboarding(ctx context.Context, userID uint) (bool, error) {
 	return s.repo.HasCompletedOnboarding(ctx, userID)
+}
+
+func (s *Service) UpdateUser(ctx context.Context, userID uint, data UpdateUserRequest) (*User, error) {
+	return s.repo.Update(ctx, userID, data)
 }

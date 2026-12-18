@@ -55,6 +55,8 @@ func TestCompleteOnboardingOnlyChangesAuthenticatedUser(t *testing.T) {
 		onboarding.RegisterRoutes(r, handler, jwt)
 	})
 
+	require.NoError(t, db.Model(&accounts[0]).Update("morning_window_min", 30).Error)
+
 	tokenA, err := jwt.GenerateToken(accounts[0].ID)
 	require.NoError(t, err)
 
@@ -117,6 +119,14 @@ func TestOnboardingErrorsUseTheSharedCatalogue(t *testing.T) {
 	require.NoError(t, db.Create(&onboarding.Onboarding{UserID: account.ID}).Error)
 
 	response := api.Do(http.MethodPatch, "/onboarding/complete", token, `{}`)
+	require.Equal(t, http.StatusUnprocessableEntity, response.Code)
+	require.Equal(t, "morning_window_required", testutil.DecodeError(t, response).Code)
+	var incomplete onboarding.Onboarding
+	require.NoError(t, db.Where("user_id = ?", account.ID).First(&incomplete).Error)
+	require.Nil(t, incomplete.CompletedAt)
+
+	require.NoError(t, db.Model(&account).Update("morning_window_min", 60).Error)
+	response = api.Do(http.MethodPatch, "/onboarding/complete", token, `{}`)
 	require.Equal(t, http.StatusNoContent, response.Code)
 
 	response = api.Do(http.MethodPatch, "/onboarding/update", token, `{}`)

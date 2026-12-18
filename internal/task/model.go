@@ -18,8 +18,6 @@ type Task struct {
 	IsActive         bool   `gorm:"not null" json:"isActive"`
 	SortOrder        int    `gorm:"not null" json:"sortOrder"`
 
-	ExpectedDurationSec *int `json:"expectedDurationSec"`
-
 	CreatedAt time.Time `json:"createdAt"`
 }
 

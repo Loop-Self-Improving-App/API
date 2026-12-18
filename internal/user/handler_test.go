@@ -1,13 +1,16 @@
 package user_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 	"loop.com/server/internal/httpx"
+	platformAuth "loop.com/server/internal/platform/auth"
 	"loop.com/server/internal/testutil"
 	"loop.com/server/internal/user"
 )
@@ -42,10 +45,26 @@ func TestFindUserResponseJSON(t *testing.T) {
 				"email": "Alex@example.com",
 				"name": "Alex",
 				"avatarUrl": "https://example.com/Avatar.png",
+				"morningWindowMin": null,
 				"createdAt": "2026-12-15T08:00:00Z",
 				"updatedAt": "2026-12-15T08:00:00Z"
 			},
 			"requiresOnboarding": true
 		}
 	}`, response.Body.String())
+}
+
+func TestUpdateUserRejectsRequestsBeforeCallingService(t *testing.T) {
+	handler := user.NewHandler(nil)
+	response := httptest.NewRecorder()
+	handler.UpdateUser(response, httptest.NewRequest(http.MethodPatch, "/users/me", nil))
+	require.Equal(t, http.StatusUnauthorized, response.Code)
+
+	for _, body := range []string{`{}`, `null`, `{"morningWindowMin":null}`, `{"morningWindowMin":31}`} {
+		request := httptest.NewRequest(http.MethodPatch, "/users/me", strings.NewReader(body))
+		request = request.WithContext(context.WithValue(request.Context(), platformAuth.UserIDKey{}, uint(1)))
+		response := httptest.NewRecorder()
+		handler.UpdateUser(response, request)
+		require.Equal(t, http.StatusUnprocessableEntity, response.Code, body)
+	}
 }
