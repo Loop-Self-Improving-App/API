@@ -80,6 +80,4 @@ Research:
 - [Go Wiki: TableDrivenTests](https://go.dev/wiki/TableDrivenTests)
 - [Go Blog: Using Subtests and Sub-benchmarks](https://go.dev/blog/subtests)
 LOOP_IOS_ROOT="$(cd ../IOS && pwd)" go test ./...
-```
 
-The full suite also uses Docker for its PostgreSQL integration tests.
