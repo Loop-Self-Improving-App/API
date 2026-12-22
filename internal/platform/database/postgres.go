@@ -43,7 +43,6 @@ func Open(cfg config.DatabaseConfig) (*gorm.DB, error) {
 // Connect opens a connection that reads and writes timestamps in UTC,
 // whatever the time zone of the machine running it.
 func Connect(dsn string) (*gorm.DB, error) {
-	
 	pgxConfig, err := pgx.ParseConfig(dsn)
 	if err != nil {
 		return nil, err
