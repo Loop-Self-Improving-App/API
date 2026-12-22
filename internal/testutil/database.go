@@ -6,8 +6,8 @@ import (
 
 	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
-	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"loop.com/server/internal/platform/database"
 )
 
 func NewtDB(t *testing.T) *gorm.DB {
@@ -34,7 +34,7 @@ func NewtDB(t *testing.T) *gorm.DB {
 		t.Fatal(err)
 	}
 
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	db, err := database.Connect(dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
