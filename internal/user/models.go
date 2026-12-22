@@ -33,3 +33,8 @@ type AuthIdentity struct {
 type UpdateUserRequest struct {
 	MorningWindowMin int `json:"morningWindowMin" validate:"oneof=30 45 60"`
 }
+
+type FindUserResponse struct {
+	User               *User `json:"user"`
+	RequiredOnboarding bool  `json:"requiresOnboarding"`
+}

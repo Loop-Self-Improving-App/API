@@ -29,10 +29,6 @@ func (h *Handler) GetAll(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, tasks)
 }
 
-type UpdatePoolRequest struct {
-	TaskIDs []uint `json:"taskIds"`
-}
-
 func (h *Handler) GetPool(w http.ResponseWriter, r *http.Request) {
 	userID, ok := auth.UserIDFromContext(r.Context())
 
