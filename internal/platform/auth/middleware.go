@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"loop.com/server/internal/httpx"
+	platformerrors "loop.com/server/internal/platform/errors"
 )
 
 type UserIDKey struct{}
@@ -20,22 +21,19 @@ func (s *JWTService) Middleware(next http.Handler) http.Handler {
 		header := strings.Fields(r.Header.Get("Authorization"))
 
 		if len(header) != 2 || !strings.EqualFold(header[0], "Bearer") {
-			httpx.Error(w, http.StatusUnauthorized,
-				"unauthorized", "Bearer token required")
+			httpx.WriteError(w, platformerrors.BearerTokenRequired)
 			return
 		}
 
 		token, err := s.ValidateToken(header[1])
 		if err != nil {
-			httpx.Error(w, http.StatusUnauthorized,
-				"unauthorized", "Invalid or expired token")
+			httpx.WriteError(w, platformerrors.InvalidToken)
 			return
 		}
 
 		userID, err := s.ExtractUserID(token)
 		if err != nil || userID == 0 {
-			httpx.Error(w, http.StatusUnauthorized,
-				"unauthorized", "Invalid user ID")
+			httpx.WriteError(w, platformerrors.InvalidUserID)
 			return
 		}
 
