@@ -756,7 +756,8 @@ paths:
                       - id: 1
                         slug: get-up
                         name: Get Up
-                        description: Walk 20 steps
+                        summary: Walk 20 steps
+                        description: Walk 20 steps with your phone. Reach the step goal to unlock your apps.
                         assetKey: TaskGetUp.png
                         verificationType: step_count
                         defaultTarget: 20
@@ -767,7 +768,8 @@ paths:
                       - id: 2
                         slug: walk
                         name: Walk
-                        description: 300 steps
+                        summary: 300 steps
+                        description: Walk 300 steps with your phone. Reach the step goal to unlock your apps.
                         assetKey: TaskWalk.png
                         verificationType: step_count
                         defaultTarget: 300
@@ -778,7 +780,8 @@ paths:
                       - id: 3
                         slug: body
                         name: Body Start
-                        description: 20 squats, phone in hand
+                        summary: 20 squats, phone in hand
+                        description: Hold your phone in your hand and complete 20 squats to unlock your apps.
                         assetKey: TaskBody.png
                         verificationType: squat_count
                         defaultTarget: 20
@@ -789,7 +792,8 @@ paths:
                       - id: 4
                         slug: mental
                         name: Mental Start
-                        description: 5 puzzles
+                        summary: 5 puzzles
+                        description: Complete five in-app puzzles to wake up your mind and unlock your apps.
                         assetKey: TaskMental.png
                         verificationType: puzzle_count
                         defaultTarget: 5
@@ -1084,6 +1088,7 @@ components:
         - id
         - slug
         - name
+        - summary
         - description
         - assetKey
         - verificationType
@@ -1104,9 +1109,14 @@ components:
         name:
           type: string
           example: Walk
+        summary:
+          type: string
+          description: Short task information displayed in catalogue and onboarding rows.
+          example: 300 steps
         description:
           type: string
-          example: 300 steps
+          description: Full task instructions displayed in the detail sheet.
+          example: Walk 300 steps with your phone. Reach the step goal to unlock your apps.
         assetKey:
           type: string
           description: Case-sensitive asset path relative to the CDN origin path.

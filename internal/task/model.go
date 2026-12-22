@@ -10,6 +10,7 @@ type Task struct {
 	ID               uint   `gorm:"primaryKey" json:"id"`
 	Slug             string `gorm:"not null;uniqueIndex" json:"slug"`
 	Name             string `gorm:"not null" json:"name"`
+	Summary          string `gorm:"not null;default:''" json:"summary"`
 	Description      string `gorm:"not null" json:"description"`
 	AssetKey         string `gorm:"not null" json:"assetKey"`
 	VerificationType string `gorm:"not null" json:"verificationType"`

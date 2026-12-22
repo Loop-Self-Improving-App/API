@@ -106,7 +106,7 @@ func TestTasksReturnCatalogueInDisplayOrder(t *testing.T) {
 			items := testutil.DecodeData[[]map[string]json.RawMessage](t, response)
 			require.Len(t, items, 4)
 			require.ElementsMatch(t, []string{
-				"id", "slug", "name", "description", "assetKey", "verificationType",
+				"id", "slug", "name", "summary", "description", "assetKey", "verificationType",
 				"defaultTarget", "targetUnit", "isActive", "sortOrder", "createdAt",
 			}, mapKeys(items[0]))
 
@@ -115,6 +115,8 @@ func TestTasksReturnCatalogueInDisplayOrder(t *testing.T) {
 			}
 			require.JSONEq(t, `false`, string(items[3]["isActive"]))
 			require.JSONEq(t, `"TaskWalk.png"`, string(items[0]["assetKey"]))
+			require.JSONEq(t, `"300 steps"`, string(items[0]["summary"]))
+			require.JSONEq(t, `"Walk 300 steps with your phone. Reach the step goal to unlock your apps."`, string(items[0]["description"]))
 		})
 	}
 }
