@@ -5,6 +5,7 @@ import (
 
 	"loop.com/server/internal/httpx"
 	"loop.com/server/internal/platform/auth"
+	platformerrors "loop.com/server/internal/platform/errors"
 )
 
 type Handler struct {
@@ -17,33 +18,25 @@ func NewHandler(service *Service) *Handler {
 	}
 }
 
-type FindUserResponse struct {
-	User               *User
-	RequiredOnboarding bool `json:"requiresOnboarding"`
-}
-
 func (h *Handler) FindUser(w http.ResponseWriter, r *http.Request) {
 	userID, ok := auth.UserIDFromContext(r.Context())
 
 	if !ok {
-		httpx.Error(w, http.StatusUnauthorized,
-			"unauthorized", "Authentication required")
+		httpx.WriteError(w, platformerrors.AuthenticationRequired)
 		return
 	}
 
 	user, err := h.service.FindByID(r.Context(), userID)
 
 	if err != nil {
-		httpx.Error(w, http.StatusInternalServerError,
-			"user_lookup_failed", "Could not load user")
+		httpx.WriteError(w, err, platformerrors.UserLookupFailed)
 		return
 	}
 
 	completed, err := h.service.HasCompletedOnboarding(r.Context(), userID)
 
 	if err != nil {
-		httpx.Error(w, http.StatusInternalServerError,
-			"onboarding_lookup_failed", "Could not load onboarding status")
+		httpx.WriteError(w, err, platformerrors.OnboardingLookupFailed)
 		return
 	}
 
@@ -53,4 +46,27 @@ func (h *Handler) FindUser(w http.ResponseWriter, r *http.Request) {
 		User:               user,
 		RequiredOnboarding: !completed,
 	})
+}
+
+func (h *Handler) UpdateUser(w http.ResponseWriter, r *http.Request) {
+	userID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, platformerrors.AuthenticationRequired)
+		return
+	}
+
+	var data UpdateUserRequest
+	if err := httpx.DecodeJSONBody(w, r, &data); err != nil {
+		httpx.WriteError(w, err, platformerrors.RequestBodyFailed)
+		return
+	}
+
+	account, err := h.service.UpdateUser(r.Context(), userID, data)
+	if err != nil {
+		httpx.WriteError(w, err, platformerrors.UserUpdateFailed)
+		return
+	}
+
+	w.Header().Set("Cache-Control", "no-store")
+	httpx.JSON(w, http.StatusOK, account)
 }

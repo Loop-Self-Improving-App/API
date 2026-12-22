@@ -10,6 +10,7 @@ import (
 	"loop.com/server/internal/onboarding"
 	"loop.com/server/internal/platform/auth"
 	"loop.com/server/internal/platform/database"
+	"loop.com/server/internal/task"
 	"loop.com/server/internal/user"
 )
 
@@ -34,7 +35,7 @@ func main() {
 
 	defer database.Close(db)
 
-	if err := db.AutoMigrate(&user.User{}, &user.AuthIdentity{}, &onboarding.Onboarding{}, &alarm.Alarm{}); err != nil {
+	if err := db.AutoMigrate(&user.User{}, &user.AuthIdentity{}, &onboarding.Onboarding{}, &alarm.Alarm{}, &task.Task{}, &task.UserTaskSelection{}); err != nil {
 		logger.Error("Database migration failed", "error", err)
 		os.Exit(1)
 	}

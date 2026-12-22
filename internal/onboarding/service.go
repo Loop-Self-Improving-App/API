@@ -2,13 +2,19 @@ package onboarding
 
 import (
 	"context"
+	"encoding/json"
 )
 
-type Service struct {
-	repo *Repository
+type onboardingRepository interface {
+	Update(context.Context, uint, map[string]json.RawMessage, int) error
+	Complete(context.Context, uint, map[string]json.RawMessage, int) error
 }
 
-func NewService(repo *Repository) *Service {
+type Service struct {
+	repo onboardingRepository
+}
+
+func NewService(repo onboardingRepository) *Service {
 	return &Service{
 		repo: repo,
 	}

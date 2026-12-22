@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"gorm.io/gorm"
+	platformerrors "loop.com/server/internal/platform/errors"
 )
 
 type Repository struct {
@@ -13,7 +14,7 @@ type Repository struct {
 	logger *slog.Logger
 }
 
-var ErrAlarmNotFound = errors.New("alarm not found")
+var ErrAlarmNotFound = platformerrors.AlarmNotFound
 
 func NewRepository(db *gorm.DB, logger *slog.Logger) *Repository {
 	return &Repository{

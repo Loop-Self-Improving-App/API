@@ -38,6 +38,7 @@ func newAlarmAPI(t *testing.T) (*testutil.API, account, account) {
 	for i, u := range users {
 		token, err := jwt.GenerateToken(u.ID)
 		require.NoError(t, err)
+
 		accounts[i] = account{user: u, token: token}
 	}
 
@@ -75,6 +76,7 @@ func TestAlarmLifecycle(t *testing.T) {
 	// Get returns what was stored.
 	response := api.Do(http.MethodGet, path(created.ID), a.token, "")
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+
 	fetched := testutil.DecodeData[alarm.Alarm](t, response)
 	require.Equal(t, created.ID, fetched.ID)
 	require.Equal(t, created.RepeatDays, fetched.RepeatDays)
@@ -86,6 +88,7 @@ func TestAlarmLifecycle(t *testing.T) {
 		"label": "", "sound": "default", "snoozeEnabled": false
 	}`)
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+
 	updated := testutil.DecodeData[alarm.Alarm](t, response)
 	require.Equal(t, created.ID, updated.ID, "PUT replaces the same alarm")
 	require.Equal(t, 6, updated.Hour)
@@ -133,6 +136,7 @@ func TestListReturnsOnlyOwnAlarmsSortedByTime(t *testing.T) {
 
 	response = api.Do(http.MethodGet, "/alarms", a.token, "")
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+
 	alarms := testutil.DecodeData[[]alarm.Alarm](t, response)
 
 	times := make([]string, len(alarms))
@@ -204,6 +208,7 @@ func TestRejectedRequestsDoNotWrite(t *testing.T) {
 	}
 
 	require.Equal(t, int64(1), testutil.Count[alarm.Alarm](api))
+
 	var stored alarm.Alarm
 	require.NoError(t, api.DB.First(&stored, existing.ID).Error)
 	require.Equal(t, "Keep", stored.Label)

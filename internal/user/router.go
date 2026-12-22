@@ -8,5 +8,6 @@ import (
 func RegisterRoutes(r chi.Router, handler *Handler, jwtService *platformAuth.JWTService) {
 	r.With(jwtService.Middleware).Route("/users", func(r chi.Router) {
 		r.Get("/me", handler.FindUser)
+		r.Patch("/me", handler.UpdateUser)
 	})
 }
