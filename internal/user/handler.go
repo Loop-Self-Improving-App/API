@@ -70,3 +70,18 @@ func (h *Handler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	httpx.JSON(w, http.StatusOK, account)
 }
+
+func (h *Handler) DeleteUser(w http.ResponseWriter, r *http.Request) {
+	userID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, platformerrors.AuthenticationRequired)
+		return
+	}
+
+	if err := h.service.DeleteUser(r.Context(), userID); err != nil {
+		httpx.WriteError(w, err, platformerrors.UserDeleteFailed)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}

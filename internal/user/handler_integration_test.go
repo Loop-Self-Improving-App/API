@@ -8,8 +8,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/require"
+	"loop.com/server/internal/alarm"
 	"loop.com/server/internal/onboarding"
 	platformAuth "loop.com/server/internal/platform/auth"
+	"loop.com/server/internal/task"
 	"loop.com/server/internal/testutil"
 	"loop.com/server/internal/user"
 )
@@ -118,4 +120,68 @@ func TestUpdateUserPersistsSettingsAndPreservesProfileFields(t *testing.T) {
 		response := api.Do(http.MethodPatch, "/users/me", token, body)
 		require.Equal(t, http.StatusBadRequest, response.Code)
 	}
+}
+
+func TestDeleteUserRemovesOnlyOwnAccountAndData(t *testing.T) {
+	api, account, token, _ := newUserAPI(t)
+	require.NoError(t, api.DB.AutoMigrate(&alarm.Alarm{}, &task.Task{}, &task.UserTaskSelection{}))
+	other := user.User{Email: "other-delete@example.com"}
+	require.NoError(t, api.DB.Create(&other).Error)
+	require.NoError(t, api.DB.First(&other, other.ID).Error)
+	catalogue := task.Task{
+		Slug: "get-up", Name: "Get Up", Description: "Walk 20 steps", AssetKey: "TaskGetUp.png",
+		VerificationType: "step_count", DefaultTarget: 20, TargetUnit: "steps", IsActive: true,
+	}
+	require.NoError(t, api.DB.Create(&catalogue).Error)
+	require.NoError(t, api.DB.First(&catalogue, catalogue.ID).Error)
+	for _, owner := range []user.User{account, other} {
+		require.NoError(t, api.DB.Create(&user.AuthIdentity{
+			UserID: owner.ID, Provider: "google", ProviderUserID: owner.Email,
+		}).Error)
+		require.NoError(t, api.DB.Create(&onboarding.Onboarding{UserID: owner.ID}).Error)
+		// Both enabled and disabled alarms belong to the deleted account.
+		for _, enabled := range []bool{true, false} {
+			require.NoError(t, api.DB.Create(&alarm.Alarm{
+				UserID: owner.ID, Hour: 7, Minute: 30, RepeatDays: []alarm.Weekday{alarm.Monday}, IsEnabled: enabled,
+			}).Error)
+		}
+		require.NoError(t, api.DB.Create(&task.UserTaskSelection{
+			UserID: owner.ID, TaskID: catalogue.ID, IsEnabled: true,
+		}).Error)
+	}
+
+	assertOwnedRows := func(ownerID uint, expected int64) {
+		t.Helper()
+		for _, model := range []any{&user.AuthIdentity{}, &onboarding.Onboarding{}, &task.UserTaskSelection{}} {
+			var count int64
+			require.NoError(t, api.DB.Model(model).Where("user_id = ?", ownerID).Count(&count).Error)
+			require.Equal(t, expected, count, "%T for user %d", model, ownerID)
+		}
+		var alarms int64
+		require.NoError(t, api.DB.Model(&alarm.Alarm{}).Where("user_id = ?", ownerID).Count(&alarms).Error)
+		require.Equal(t, 2*expected, alarms)
+	}
+	for _, invalidToken := range []string{"", "invalid"} {
+		response := api.Do(http.MethodDelete, "/users/me", invalidToken, "")
+		require.Equal(t, http.StatusUnauthorized, response.Code)
+		assertOwnedRows(account.ID, 1)
+		assertOwnedRows(other.ID, 1)
+	}
+
+	response := api.Do(http.MethodDelete, "/users/me", token, "")
+	require.Equal(t, http.StatusNoContent, response.Code, response.Body.String())
+	require.Empty(t, response.Body.String())
+	assertOwnedRows(account.ID, 0)
+	assertOwnedRows(other.ID, 1)
+
+	var remaining []user.User
+	require.NoError(t, api.DB.Find(&remaining).Error)
+	require.Equal(t, []user.User{other}, remaining)
+	var remainingTasks []task.Task
+	require.NoError(t, api.DB.Find(&remainingTasks).Error)
+	require.Equal(t, []task.Task{catalogue}, remainingTasks)
+
+	response = api.Do(http.MethodDelete, "/users/me", token, "")
+	require.Equal(t, http.StatusNotFound, response.Code)
+	assertOwnedRows(other.ID, 1)
 }
