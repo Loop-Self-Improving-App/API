@@ -73,3 +73,7 @@ func (s *Service) UpdateAlarm(ctx context.Context, userID, alarmID uint, data Al
 func (s *Service) DeleteAlarm(ctx context.Context, userID, alarmID uint) error {
 	return s.repo.Delete(ctx, userID, alarmID)
 }
+
+func (s *Service) DisableAllAlarms(ctx context.Context, userID uint) error {
+	return s.repo.DisableAll(ctx, userID)
+}
