@@ -5,17 +5,16 @@ import (
 	"database/sql"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/stdlib"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"loop.com/server/internal/config"
 )
 
 func Open(cfg config.DatabaseConfig) (*gorm.DB, error) {
-	db, err := gorm.Open(
-		postgres.Open(cfg.DSN),
-		&gorm.Config{},
-	)
-
+	db, err := Connect(cfg.DSN)
 	if err != nil {
 		return nil, err
 	}
@@ -39,6 +38,30 @@ func Open(cfg config.DatabaseConfig) (*gorm.DB, error) {
 	}
 
 	return db, nil
+}
+
+// Connect opens a connection that reads and writes timestamps in UTC,
+// whatever the time zone of the machine running it.
+func Connect(dsn string) (*gorm.DB, error) {
+	
+	pgxConfig, err := pgx.ParseConfig(dsn)
+	if err != nil {
+		return nil, err
+	}
+
+	sqlDB := stdlib.OpenDB(*pgxConfig, stdlib.OptionAfterConnect(func(_ context.Context, conn *pgx.Conn) error {
+		conn.TypeMap().RegisterType(&pgtype.Type{
+			Name:  "timestamptz",
+			OID:   pgtype.TimestamptzOID,
+			Codec: &pgtype.TimestamptzCodec{ScanLocation: time.UTC},
+		})
+		return nil
+	}))
+
+	return gorm.Open(
+		postgres.New(postgres.Config{Conn: sqlDB}),
+		&gorm.Config{NowFunc: func() time.Time { return time.Now().UTC() }},
+	)
 }
 
 func configurePool(sqlDB *sql.DB, cfg config.DatabaseConfig) {
