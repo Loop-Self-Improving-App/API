@@ -43,3 +43,7 @@ func (s *Service) HasCompletedOnboarding(ctx context.Context, userID uint) (bool
 func (s *Service) UpdateUser(ctx context.Context, userID uint, data UpdateUserRequest) (*User, error) {
 	return s.repo.Update(ctx, userID, data)
 }
+
+func (s *Service) DeleteUser(ctx context.Context, userID uint) error {
+	return s.repo.Delete(ctx, userID)
+}

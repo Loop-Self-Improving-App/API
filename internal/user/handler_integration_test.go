@@ -119,3 +119,22 @@ func TestUpdateUserPersistsSettingsAndPreservesProfileFields(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, response.Code)
 	}
 }
+
+func TestDeleteUserRemovesOnlyOwnAccountAndData(t *testing.T) {
+	api, account, token, _ := newUserAPI(t)
+	other := user.User{Email: "other-delete@example.com"}
+	require.NoError(t, api.DB.Create(&other).Error)
+	require.NoError(t, api.DB.Create(&[]onboarding.Onboarding{{UserID: account.ID}, {UserID: other.ID}}).Error)
+
+	response := api.Do(http.MethodDelete, "/users/me", token, "")
+	require.Equal(t, http.StatusNoContent, response.Code, response.Body.String())
+
+	var users, onboardings int64
+	require.NoError(t, api.DB.Model(&user.User{}).Count(&users).Error)
+	require.NoError(t, api.DB.Model(&onboarding.Onboarding{}).Count(&onboardings).Error)
+	require.EqualValues(t, 1, users)
+	require.EqualValues(t, 1, onboardings)
+
+	response = api.Do(http.MethodDelete, "/users/me", token, "")
+	require.Equal(t, http.StatusNotFound, response.Code)
+}
