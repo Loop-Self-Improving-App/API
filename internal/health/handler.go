@@ -5,6 +5,7 @@ import (
 
 	"gorm.io/gorm"
 	"loop.com/server/internal/httpx"
+	platformerrors "loop.com/server/internal/platform/errors"
 )
 
 type Handler struct {
@@ -27,11 +28,7 @@ func (h *Handler) Ready(w http.ResponseWriter, r *http.Request) {
 		Error
 
 	if err != nil {
-		http.Error(
-			w,
-			"database unavailable",
-			http.StatusServiceUnavailable,
-		)
+		httpx.WriteTextError(w, err, platformerrors.DatabaseUnavailable)
 		return
 	}
 

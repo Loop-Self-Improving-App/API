@@ -1,8 +1,6 @@
 package user
 
-import (
-	"context"
-)
+import "context"
 
 type Service struct {
 	repo *Repository
@@ -40,4 +38,8 @@ func (s *Service) FindByID(ctx context.Context, userID uint) (*User, error) {
 
 func (s *Service) HasCompletedOnboarding(ctx context.Context, userID uint) (bool, error) {
 	return s.repo.HasCompletedOnboarding(ctx, userID)
+}
+
+func (s *Service) UpdateUser(ctx context.Context, userID uint, data UpdateUserRequest) (*User, error) {
+	return s.repo.Update(ctx, userID, data)
 }

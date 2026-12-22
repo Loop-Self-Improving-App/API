@@ -23,7 +23,7 @@ func NewTransactions(db *gorm.DB, logger *slog.Logger) *Transactions {
 
 func (t *Transactions) Run(
 	ctx context.Context,
-	fn func(*user.Repository, *onboarding.Repository) error,
+	fn func(accountWriter, onboardingWriter) error,
 ) error {
 	return t.db.WithContext(ctx).Transaction(
 		func(tx *gorm.DB) error {

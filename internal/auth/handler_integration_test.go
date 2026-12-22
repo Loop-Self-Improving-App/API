@@ -7,9 +7,7 @@ import (
 	"testing"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/gorilla/sessions"
 	"github.com/markbates/goth"
-	"github.com/markbates/goth/gothic"
 	"github.com/markbates/goth/providers/faux"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -49,9 +47,7 @@ func newSignInRouter(t *testing.T) (*gorm.DB, *platformAuth.JWTService, http.Han
 
 	db, service, jwt := testutil.AuthFixture(t)
 
-	goth.UseProviders(&fakeGoogle{})
-	gothic.Store = sessions.NewCookieStore([]byte("test-only-session-key-32-bytes!!"))
-	t.Cleanup(goth.ClearProviders)
+	useFakeGoogle(t)
 
 	router := chi.NewRouter()
 	router.Route("/api/v1", func(r chi.Router) {
@@ -73,6 +69,7 @@ func beginSignIn(t *testing.T, router http.Handler) (*http.Cookie, string) {
 
 	location, err := url.Parse(response.Header().Get("Location"))
 	require.NoError(t, err)
+
 	state := location.Query().Get("state")
 	require.NotEmpty(t, state, "the provider redirect must carry an OAuth state")
 
@@ -112,6 +109,7 @@ func tokenFromAppRedirect(t *testing.T, response *httptest.ResponseRecorder) str
 
 	token := location.Query().Get("token")
 	require.NotEmpty(t, token)
+
 	return token
 }
 
@@ -140,6 +138,7 @@ func TestGoogleSignInCreatesAccountAndRedirectsToApp(t *testing.T) {
 
 	parsed, err := jwt.ValidateToken(token)
 	require.NoError(t, err)
+
 	userID, err := jwt.ExtractUserID(parsed)
 	require.NoError(t, err)
 	require.Equal(t, identity.UserID, userID, "the token must identify the signed-in account")
@@ -156,12 +155,15 @@ func TestRepeatedGoogleSignInReusesTheAccount(t *testing.T) {
 
 		parsed, err := jwt.ValidateToken(token)
 		require.NoError(t, err)
+
 		userID, err := jwt.ExtractUserID(parsed)
 		require.NoError(t, err)
+
 		userIDs = append(userIDs, userID)
 	}
 
 	require.Equal(t, userIDs[0], userIDs[1])
+
 	requireRowCounts(t, db, 1)
 }
 
@@ -186,7 +188,9 @@ func TestInvalidGoogleCallbackIsRejectedWithoutCreatingAnAccount(t *testing.T) {
 
 			require.Equal(t, http.StatusUnauthorized, response.Code)
 			require.Contains(t, response.Body.String(), "authentication_failed")
+			require.Contains(t, response.Body.String(), "Could not verify authentication")
 			require.Empty(t, response.Header().Get("Location"), "a rejected sign-in must not redirect to the app")
+
 			requireRowCounts(t, db, 0)
 		})
 	}

@@ -19,6 +19,11 @@ func (mr *MalformedRequest) Error() string {
 }
 
 func DecodeJSONBody(w http.ResponseWriter, r *http.Request, dst any) error {
+
+	if dst == nil {
+		return &MalformedRequest{Status: http.StatusUnprocessableEntity, Message: "Request body must not be null"}
+	}
+
 	ct := r.Header.Get("Content-Type")
 
 	if ct != "" {
@@ -34,7 +39,7 @@ func DecodeJSONBody(w http.ResponseWriter, r *http.Request, dst any) error {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 
-	err := dec.Decode(&dst)
+	err := dec.Decode(dst)
 
 	if err != nil {
 		var syntaxError *json.SyntaxError
