@@ -63,7 +63,7 @@ func TestMainStartupFailures(t *testing.T) {
 			require.NoError(t, ctx.Err(), "API process timed out: %s", output)
 
 			var exitError *exec.ExitError
-			
+
 			require.ErrorAs(t, err, &exitError, "output: %s", output)
 			require.Equal(t, 1, exitError.ExitCode(), "output: %s", output)
 			require.Contains(t, string(output), tt.wantLog)

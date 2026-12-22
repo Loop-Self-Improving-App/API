@@ -9,4 +9,6 @@ func RegisterRoutes(r chi.Router, handler *Handler, jwtService *platformAuth.JWT
 	r.With(jwtService.Middleware).Route("/tasks", func(r chi.Router) {
 		r.Get("/", handler.GetAll)
 	})
+	r.With(jwtService.Middleware).Get("/users/me/task-pool", handler.GetPool)
+	r.With(jwtService.Middleware).Put("/users/me/task-pool", handler.UpdatePool)
 }
