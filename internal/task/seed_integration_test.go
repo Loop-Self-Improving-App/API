@@ -23,19 +23,20 @@ func TestSeedCreatesIOSCatalogueAndPreservesSelectionsOnRerun(t *testing.T) {
 	require.Len(t, tasks, 4)
 
 	expected := []struct {
-		slug, name, description, asset, verification, unit string
-		target                                             int
+		slug, name, summary, description, asset, verification, unit string
+		target                                                      int
 	}{
-		{"get-up", "Get Up", "Walk 20 steps", "TaskGetUp.png", "step_count", "steps", 20},
-		{"walk", "Walk", "300 steps", "TaskWalk.png", "step_count", "steps", 300},
-		{"body", "Body Start", "20 squats, phone in hand", "TaskBody.png", "squat_count", "repetitions", 20},
-		{"mental", "Mental Start", "5 puzzles", "TaskMental.png", "puzzle_count", "puzzles", 5},
+		{"get-up", "Get Up", "Walk 20 steps", "Walk 20 steps with your phone. Reach the step goal to unlock your apps.", "TaskGetUp.png", "step_count", "steps", 20},
+		{"walk", "Walk", "300 steps", "Walk 300 steps with your phone. Reach the step goal to unlock your apps.", "TaskWalk.png", "step_count", "steps", 300},
+		{"body", "Body Start", "20 squats, phone in hand", "Hold your phone in your hand and complete 20 squats to unlock your apps.", "TaskBody.png", "squat_count", "repetitions", 20},
+		{"mental", "Mental Start", "5 puzzles", "Complete five in-app puzzles to wake up your mind and unlock your apps.", "TaskMental.png", "puzzle_count", "puzzles", 5},
 	}
 	for i, want := range expected {
 		got := tasks[i]
 		require.NotZero(t, got.ID)
 		require.Equal(t, want.slug, got.Slug)
 		require.Equal(t, want.name, got.Name)
+		require.Equal(t, want.summary, got.Summary)
 		require.Equal(t, want.description, got.Description)
 		require.Equal(t, want.asset, got.AssetKey)
 		require.Equal(t, want.verification, got.VerificationType)
@@ -63,6 +64,7 @@ func TestSeedCreatesIOSCatalogueAndPreservesSelectionsOnRerun(t *testing.T) {
 		Where("slug = ?", "get-up").
 		Updates(map[string]any{
 			"name":              "Old name",
+			"summary":           "Old summary",
 			"description":       "Old description",
 			"asset_key":         "old.svg",
 			"verification_type": "old_verification",
@@ -81,4 +83,28 @@ func TestSeedCreatesIOSCatalogueAndPreservesSelectionsOnRerun(t *testing.T) {
 	var savedSelections []task.UserTaskSelection
 	require.NoError(t, db.Order("id").Find(&savedSelections).Error)
 	require.Equal(t, originalSelections, savedSelections, "seeding never changes personal selections")
+}
+
+// AutoMigrate must also work against a populated catalogue from before summary existed.
+func TestSeedMigratesExistingTaskCopyWithoutChangingSelections(t *testing.T) {
+	db := testutil.NewtDB(t)
+	require.NoError(t, db.AutoMigrate(&user.User{}, &task.Task{}, &task.UserTaskSelection{}))
+	account := user.User{Email: "legacy-tasks@example.com", Name: "Legacy User"}
+	require.NoError(t, db.Create(&account).Error)
+	legacy := task.Task{Slug: "get-up", Name: "Get Up", Description: "Walk 20 steps", IsActive: true}
+	require.NoError(t, db.Create(&legacy).Error)
+	selection := task.UserTaskSelection{UserID: account.ID, TaskID: legacy.ID, IsEnabled: true, SelectedAt: time.Now().UTC()}
+	require.NoError(t, db.Create(&selection).Error)
+	// Simulate the old production schema, which has description but no summary.
+	require.NoError(t, db.Exec("ALTER TABLE tasks DROP COLUMN summary").Error)
+	require.NoError(t, db.AutoMigrate(&task.Task{}))
+	require.NoError(t, task.Seed(context.Background(), db))
+	var updated task.Task
+	require.NoError(t, db.First(&updated, legacy.ID).Error)
+	require.Equal(t, "Walk 20 steps", updated.Summary)
+	require.Equal(t, "Walk 20 steps with your phone. Reach the step goal to unlock your apps.", updated.Description)
+	var saved task.UserTaskSelection
+	require.NoError(t, db.First(&saved, selection.ID).Error)
+	require.Equal(t, legacy.ID, saved.TaskID)
+	require.True(t, saved.IsEnabled)
 }

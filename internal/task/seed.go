@@ -14,7 +14,8 @@ func Seed(ctx context.Context, db *gorm.DB) error {
 		{
 			Slug:             "get-up",
 			Name:             "Get Up",
-			Description:      "Walk 20 steps",
+			Summary:          "Walk 20 steps",
+			Description:      "Walk 20 steps with your phone. Reach the step goal to unlock your apps.",
 			AssetKey:         "TaskGetUp.png",
 			VerificationType: "step_count",
 			DefaultTarget:    20,
@@ -25,7 +26,8 @@ func Seed(ctx context.Context, db *gorm.DB) error {
 		{
 			Slug:             "walk",
 			Name:             "Walk",
-			Description:      "300 steps",
+			Summary:          "300 steps",
+			Description:      "Walk 300 steps with your phone. Reach the step goal to unlock your apps.",
 			AssetKey:         "TaskWalk.png",
 			VerificationType: "step_count",
 			DefaultTarget:    300,
@@ -36,7 +38,8 @@ func Seed(ctx context.Context, db *gorm.DB) error {
 		{
 			Slug:             "body",
 			Name:             "Body Start",
-			Description:      "20 squats, phone in hand",
+			Summary:          "20 squats, phone in hand",
+			Description:      "Hold your phone in your hand and complete 20 squats to unlock your apps.",
 			AssetKey:         "TaskBody.png",
 			VerificationType: "squat_count",
 			DefaultTarget:    20,
@@ -47,7 +50,8 @@ func Seed(ctx context.Context, db *gorm.DB) error {
 		{
 			Slug:             "mental",
 			Name:             "Mental Start",
-			Description:      "5 puzzles",
+			Summary:          "5 puzzles",
+			Description:      "Complete five in-app puzzles to wake up your mind and unlock your apps.",
 			AssetKey:         "TaskMental.png",
 			VerificationType: "puzzle_count",
 			DefaultTarget:    5,
@@ -62,6 +66,7 @@ func Seed(ctx context.Context, db *gorm.DB) error {
 			Columns: []clause.Column{{Name: "slug"}},
 			DoUpdates: clause.AssignmentColumns([]string{
 				"name",
+				"summary",
 				"description",
 				"asset_key",
 				"verification_type",
