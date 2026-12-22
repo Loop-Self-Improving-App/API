@@ -26,6 +26,7 @@ func newUnitRouter() http.Handler {
 	router.Route("/alarms", func(r chi.Router) {
 		r.Get("/", handler.ListAlarms)
 		r.Post("/", handler.CreateAlarm)
+		r.Post("/disable-all", handler.DisableAllAlarms)
 		r.Get("/{alarmID}", handler.GetAlarm)
 		r.Put("/{alarmID}", handler.UpdateAlarm)
 		r.Delete("/{alarmID}", handler.DeleteAlarm)
@@ -57,6 +58,7 @@ func TestHandlersRequireAnAuthenticatedUser(t *testing.T) {
 	tests := []struct{ method, path, body string }{
 		{http.MethodGet, "/alarms", ""},
 		{http.MethodPost, "/alarms", valid},
+		{http.MethodPost, "/alarms/disable-all", ""},
 		{http.MethodGet, "/alarms/1", ""},
 		{http.MethodPut, "/alarms/1", valid},
 		{http.MethodDelete, "/alarms/1", ""},

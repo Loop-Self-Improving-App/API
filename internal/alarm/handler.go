@@ -129,3 +129,18 @@ func (h *Handler) DeleteAlarm(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusNoContent)
 }
+
+func (h *Handler) DisableAllAlarms(w http.ResponseWriter, r *http.Request) {
+	userID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, platformerrors.AuthenticationRequired)
+		return
+	}
+
+	if err := h.service.DisableAllAlarms(r.Context(), userID); err != nil {
+		httpx.WriteError(w, err, platformerrors.AlarmFailed)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}

@@ -191,6 +191,34 @@ paths:
                 error:
                   code: user_lookup_failed
                   message: Could not load user
+    delete:
+      operationId: deleteCurrentUser
+      tags:
+        - Users
+      summary: Delete the authenticated user and all their data
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: The account was deleted.
+        '401':
+          description: The Bearer token is missing, invalid, or expired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The account no longer exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The account could not be deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     patch:
       operationId: updateCurrentUser
       tags:
@@ -496,6 +524,31 @@ paths:
           $ref: '#/components/responses/AlarmUnsupportedMediaType'
         '422':
           $ref: '#/components/responses/AlarmValidationFailed'
+        '500':
+          $ref: '#/components/responses/AlarmFailure'
+  /api/v1/alarms/disable-all:
+    post:
+      operationId: disableAllAlarms
+      tags:
+        - Alarms
+      summary: Disable all alarms for the authenticated user
+      description: |
+        Sets isEnabled to false for all enabled alarms owned by the Bearer token's
+        user in one database update. No request body, user ID or alarm IDs are needed.
+        Alarm configurations are preserved and other users' alarms are unchanged.
+        Repeated calls and accounts with no alarms return 204; already-disabled
+        alarms are left untouched.
+
+        This updates server configurations only. The client must separately cancel
+        its local AlarmKit alarms, and call this endpoint before clearing its token
+        when signing out.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: All of the user's alarms are disabled. No response body.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/AlarmFailure'
   /api/v1/alarms/{alarmID}:

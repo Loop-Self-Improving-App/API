@@ -87,3 +87,10 @@ func (r *Repository) FindByUserID(ctx context.Context, userID uint) ([]Alarm, er
 
 	return alarms, err
 }
+
+func (r *Repository) DisableAll(ctx context.Context, userID uint) error {
+	return r.db.WithContext(ctx).
+		Model(&Alarm{}).
+		Where("user_id = ? AND is_enabled = ?", userID, true).
+		Update("is_enabled", false).Error
+}

@@ -97,3 +97,18 @@ func (r *Repository) Update(ctx context.Context, userID uint, data UpdateUserReq
 
 	return &account, nil
 }
+
+// Delete removes the account. The database cascades to everything the user owns.
+func (r *Repository) Delete(ctx context.Context, userID uint) error {
+	result := r.db.WithContext(ctx).Delete(&User{}, userID)
+
+	if result.Error != nil {
+		return result.Error
+	}
+
+	if result.RowsAffected == 0 {
+		return platformerrors.UserNotFound
+	}
+
+	return nil
+}
