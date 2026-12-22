@@ -33,3 +33,7 @@ type UserTaskSelection struct {
 	IsEnabled  bool `gorm:"not null"`
 	SelectedAt time.Time
 }
+
+type UpdatePoolRequest struct {
+	TaskIDs []uint `json:"taskIds"`
+}

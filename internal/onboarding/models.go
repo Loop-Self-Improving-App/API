@@ -21,3 +21,8 @@ type Onboarding struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
+
+type OnboardingRequest struct {
+	Answers     map[string]json.RawMessage `json:"answers"`
+	CurrentStep int                        `json:"currentStep"`
+}

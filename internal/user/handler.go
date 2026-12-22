@@ -18,11 +18,6 @@ func NewHandler(service *Service) *Handler {
 	}
 }
 
-type FindUserResponse struct {
-	User               *User `json:"user"`
-	RequiredOnboarding bool  `json:"requiresOnboarding"`
-}
-
 func (h *Handler) FindUser(w http.ResponseWriter, r *http.Request) {
 	userID, ok := auth.UserIDFromContext(r.Context())
 

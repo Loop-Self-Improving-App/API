@@ -1,7 +1,6 @@
 package onboarding
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"loop.com/server/internal/httpx"
@@ -17,11 +16,6 @@ func NewHandler(service *Service) *Handler {
 	return &Handler{
 		service: service,
 	}
-}
-
-type OnboardingRequest struct {
-	Answers     map[string]json.RawMessage `json:"answers"`
-	CurrentStep int                        `json:"currentStep"`
 }
 
 func (h *Handler) UpdateOnboarding(w http.ResponseWriter, r *http.Request) {
