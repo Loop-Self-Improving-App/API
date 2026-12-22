@@ -36,6 +36,7 @@ var errorCatalog = map[platformerrors.Kind]errorDefinition{
 	platformerrors.AuthenticationFailed:   {http.StatusInternalServerError, "authentication_failed", "Could not authenticate user"},
 	platformerrors.UserNotFound:           {http.StatusNotFound, "user_not_found", "User not found"},
 	platformerrors.UserUpdateFailed:       {http.StatusInternalServerError, "user_update_failed", "Could not update user"},
+	platformerrors.UserDeleteFailed:       {http.StatusInternalServerError, "user_delete_failed", "Could not delete user"},
 	platformerrors.MorningWindowRequired:  {http.StatusUnprocessableEntity, "morning_window_required", "Choose a morning window of 30, 45, or 60 minutes before completing onboarding"},
 	platformerrors.UserLookupFailed:       {http.StatusInternalServerError, "user_lookup_failed", "Could not load user"},
 	platformerrors.OnboardingLookupFailed: {http.StatusInternalServerError, "onboarding_lookup_failed", "Could not load onboarding status"},

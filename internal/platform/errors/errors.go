@@ -15,6 +15,7 @@ const (
 	AuthenticationFailed   Kind = "authentication failed"
 	UserNotFound           Kind = "user not found"
 	UserUpdateFailed       Kind = "user update failed"
+	UserDeleteFailed       Kind = "user delete failed"
 	MorningWindowRequired  Kind = "morning window required"
 	UserLookupFailed       Kind = "user lookup failed"
 	OnboardingLookupFailed Kind = "onboarding lookup failed"
