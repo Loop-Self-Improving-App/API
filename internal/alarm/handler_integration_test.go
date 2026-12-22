@@ -63,7 +63,6 @@ func TestAlarmLifecycle(t *testing.T) {
 		"label": "Gym", "sound": "birds", "snoozeEnabled": true
 	}`)
 
-	
 	require.NotZero(t, created.ID)
 	require.Equal(t, 7, created.Hour)
 	require.Equal(t, 30, created.Minute)
