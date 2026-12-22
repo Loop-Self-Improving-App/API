@@ -14,9 +14,6 @@ import (
 	"loop.com/server/internal/user"
 )
 
-// Integration tests: the real routes, JWT middleware, service and repository
-// against a Postgres container (see testutil.AuthFixture).
-
 type account struct {
 	user  user.User
 	token string
@@ -51,6 +48,8 @@ func newAlarmAPI(t *testing.T) (*testutil.API, account, account) {
 	return testutil.NewAPI(t, db, router), accounts[0], accounts[1]
 }
 
+const disableAllPath = "/alarms/disable-all"
+
 func path(id uint) string { return "/alarms/" + strconv.FormatUint(uint64(id), 10) }
 
 func TestAlarmLifecycle(t *testing.T) {
@@ -63,6 +62,8 @@ func TestAlarmLifecycle(t *testing.T) {
 		"repeatDays": ["monday", "friday"],
 		"label": "Gym", "sound": "birds", "snoozeEnabled": true
 	}`)
+
+	
 	require.NotZero(t, created.ID)
 	require.Equal(t, 7, created.Hour)
 	require.Equal(t, 30, created.Minute)
@@ -260,4 +261,91 @@ func TestAlarmsAreEnabledUnlessTurnedOff(t *testing.T) {
 	response := api.Do(http.MethodPut, path(created.ID), a.token, `{"hour": 7, "minute": 0, "sound": "default", "isEnabled": false}`)
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	require.False(t, testutil.DecodeData[alarm.Alarm](t, response).IsEnabled)
+}
+
+func TestDisableAllAlarmsPreservesSettingsAndOtherAccounts(t *testing.T) {
+	api, a, b := newAlarmAPI(t)
+	testutil.Create[alarm.Alarm](api, "/alarms", a.token, `{"hour":7,"minute":30,"repeatDays":["monday","friday"],"label":"Gym","sound":"birds","snoozeEnabled":true,"isEnabled":true}`)
+	testutil.Create[alarm.Alarm](api, "/alarms", a.token, `{"hour":8,"minute":15,"label":"Work","sound":"radar","isEnabled":true}`)
+	testutil.Create[alarm.Alarm](api, "/alarms", a.token, `{"hour":9,"minute":0,"label":"Already off","sound":"default","isEnabled":false}`)
+	testutil.Create[alarm.Alarm](api, "/alarms", b.token, `{"hour":6,"minute":0,"sound":"default","isEnabled":true}`)
+
+	var before []alarm.Alarm
+	require.NoError(t, api.DB.Order("id").Find(&before).Error)
+
+	response := api.Do(http.MethodPost, disableAllPath, a.token, "")
+	require.Equal(t, http.StatusNoContent, response.Code, response.Body.String())
+	require.Empty(t, response.Body.String())
+
+	var after []alarm.Alarm
+	require.NoError(t, api.DB.Order("id").Find(&after).Error)
+	require.Len(t, after, len(before), "disabling must not delete alarms")
+	for i, original := range before {
+		if original.UserID == a.user.ID && original.IsEnabled {
+			original.IsEnabled = false
+			original.UpdatedAt = after[i].UpdatedAt
+		}
+		require.Equal(t, original, after[i], "only enabled alarms owned by A may change")
+	}
+
+	response = api.Do(http.MethodGet, "/alarms", a.token, "")
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	owned := testutil.DecodeData[[]alarm.Alarm](t, response)
+	require.Len(t, owned, 3, "disabled alarms remain visible in the list")
+	for _, saved := range owned {
+		require.False(t, saved.IsEnabled)
+	}
+
+	response = api.Do(http.MethodPost, disableAllPath, a.token, "")
+	require.Equal(t, http.StatusNoContent, response.Code, response.Body.String())
+	var retried []alarm.Alarm
+	require.NoError(t, api.DB.Order("id").Find(&retried).Error)
+	require.Equal(t, after, retried, "retrying must not rewrite already-disabled alarms")
+}
+
+func TestDisableAllAlarmsWithNoOwnedAlarmsSucceeds(t *testing.T) {
+	api, a, b := newAlarmAPI(t)
+	other := testutil.Create[alarm.Alarm](api, "/alarms", b.token, `{"hour":7,"minute":0,"sound":"default","isEnabled":true}`)
+	var before alarm.Alarm
+	require.NoError(t, api.DB.First(&before, other.ID).Error)
+
+	for range 2 {
+		response := api.Do(http.MethodPost, disableAllPath, a.token, "")
+		require.Equal(t, http.StatusNoContent, response.Code, response.Body.String())
+		require.Empty(t, response.Body.String())
+	}
+
+	var after alarm.Alarm
+	require.NoError(t, api.DB.First(&after, other.ID).Error)
+	require.Equal(t, before, after)
+}
+
+func TestDisableAllAlarmsRequiresAuthentication(t *testing.T) {
+	api, a, _ := newAlarmAPI(t)
+	owned := testutil.Create[alarm.Alarm](api, "/alarms", a.token, `{"hour":7,"minute":0,"sound":"default","isEnabled":true}`)
+	var before alarm.Alarm
+	require.NoError(t, api.DB.First(&before, owned.ID).Error)
+
+	for _, token := range []string{"", "invalid"} {
+		response := api.Do(http.MethodPost, disableAllPath, token, "")
+		require.Equal(t, http.StatusUnauthorized, response.Code, response.Body.String())
+		require.Equal(t, "unauthorized", testutil.DecodeError(t, response).Code)
+	}
+
+	var after alarm.Alarm
+	require.NoError(t, api.DB.First(&after, owned.ID).Error)
+	require.Equal(t, before, after)
+}
+
+func TestDisableAllAlarmsReportsDatabaseFailure(t *testing.T) {
+	api, a, _ := newAlarmAPI(t)
+	sqlDB, err := api.DB.DB()
+	require.NoError(t, err)
+	require.NoError(t, sqlDB.Close())
+
+	response := api.Do(http.MethodPost, disableAllPath, a.token, "")
+	require.Equal(t, http.StatusInternalServerError, response.Code)
+	body := testutil.DecodeError(t, response)
+	require.Equal(t, "alarm_failed", body.Code)
+	require.Equal(t, "Could not process alarm", body.Message)
 }

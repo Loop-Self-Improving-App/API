@@ -9,6 +9,7 @@ func RegisterRoutes(r chi.Router, handler *Handler, jwtService *platformAuth.JWT
 	r.With(jwtService.Middleware).Route("/alarms", func(r chi.Router) {
 		r.Get("/", handler.ListAlarms)
 		r.Post("/", handler.CreateAlarm)
+		r.Post("/disable-all", handler.DisableAllAlarms)
 
 		r.Get("/{alarmID}", handler.GetAlarm)
 		r.Put("/{alarmID}", handler.UpdateAlarm)
