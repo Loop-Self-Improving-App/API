@@ -43,8 +43,6 @@ var errorCatalog = map[platformerrors.Kind]errorDefinition{
 	platformerrors.OnboardingNotFound:     {http.StatusNotFound, "onboarding_not_found", "Onboarding not found"},
 	platformerrors.OnboardingCompleted:    {http.StatusConflict, "onboarding_completed", "Completed onboarding cannot be updated"},
 	platformerrors.OnboardingSaveFailed:   {http.StatusInternalServerError, "onboarding_save_failed", "Could not save onboarding"},
-	platformerrors.InvalidAlarmID:         {http.StatusBadRequest, "invalid_alarm_id", "Alarm ID must be a number"},
-	platformerrors.AlarmNotFound:          {http.StatusNotFound, "alarm_not_found", "Alarm not found"},
 	platformerrors.AlarmFailed:            {http.StatusInternalServerError, "alarm_failed", "Could not process alarm"},
 	platformerrors.EmptyTaskPool:          {http.StatusUnprocessableEntity, "empty_task_pool", "Task pool must contain at least one task"},
 	platformerrors.InvalidPoolTasks:       {http.StatusUnprocessableEntity, "invalid_task_ids", "Every task ID must refer to a catalogue task"},

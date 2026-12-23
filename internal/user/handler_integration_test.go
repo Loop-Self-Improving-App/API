@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"loop.com/server/internal/alarm"
 	"loop.com/server/internal/onboarding"
@@ -142,7 +143,7 @@ func TestDeleteUserRemovesOnlyOwnAccountAndData(t *testing.T) {
 		// Both enabled and disabled alarms belong to the deleted account.
 		for _, enabled := range []bool{true, false} {
 			require.NoError(t, api.DB.Create(&alarm.Alarm{
-				UserID: owner.ID, Hour: 7, Minute: 30, RepeatDays: []alarm.Weekday{alarm.Monday}, IsEnabled: enabled,
+				ID: uuid.NewString(), UserID: owner.ID, Hour: 7, Minute: 30, RepeatDays: []alarm.Weekday{alarm.Monday}, IsEnabled: enabled,
 			}).Error)
 		}
 		require.NoError(t, api.DB.Create(&task.UserTaskSelection{
