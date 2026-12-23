@@ -26,23 +26,28 @@ const (
 	SoundBirds   Sound = "birds"
 )
 
-// AlarmRequest is the body for POST /alarms and PUT /alarms/{alarmID}.
-
 // The validate tags are checked by httpx.DecodeJSONBody.
 
+// AlarmRequest is one alarm as the phone stores it. The phone creates the ID.
 type AlarmRequest struct {
+	ID            string    `json:"id"            validate:"uuid_rfc4122"`
 	Hour          int       `json:"hour"          validate:"min=0,max=23"`
 	Minute        int       `json:"minute"        validate:"min=0,max=59"`
-	IsRepeating   bool      `json:"isRepeating"`
-	IsEnabled     bool      `json:"isEnabled"`
-	RepeatDays    []Weekday `json:"repeatDays"    validate:"unique,dive,oneof=sunday monday tuesday wednesday thursday friday saturday"`
+	RepeatDays    []Weekday `json:"repeatDays"    validate:"required,unique,dive,oneof=sunday monday tuesday wednesday thursday friday saturday"`
 	Label         string    `json:"label"         validate:"max=64"`
 	Sound         Sound     `json:"sound"         validate:"oneof=default radar birds"`
 	SnoozeEnabled bool      `json:"snoozeEnabled"`
+	IsEnabled     bool      `json:"isEnabled"`
+}
+
+// SyncRequest is the body for PUT /alarms: every alarm the user has. An empty
+// list clears the backup; a missing list is rejected.
+type SyncRequest struct {
+	Alarms []AlarmRequest `json:"alarms" validate:"required,max=50,unique=ID,dive"`
 }
 
 type Alarm struct {
-	ID uint `gorm:"primaryKey" json:"id"`
+	ID string `gorm:"type:uuid;primaryKey" json:"id"`
 
 	UserID uint      `gorm:"not null;index" json:"-"`
 	User   user.User `gorm:"constraint:OnUpdate:CASCADE,OnDelete:CASCADE;" json:"-"`

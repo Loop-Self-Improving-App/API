@@ -2,6 +2,7 @@ package alarm_test
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,90 +13,77 @@ import (
 	"loop.com/server/internal/httpx"
 )
 
-// Unit tests for the AlarmRequest validate tags, run through the same decoder
-// the handlers use. No database or HTTP server is involved.
+// Unit tests for the validate tags, run through the same decoder the handlers
+// use. No database or HTTP server is involved.
 
-func decodeAlarmRequest(t *testing.T, body string) (alarm.AlarmRequest, error) {
-	t.Helper()
-
-	request := httptest.NewRequest(http.MethodPost, "/alarms", strings.NewReader(body))
+func decodeSyncRequest(body string) (alarm.SyncRequest, error) {
+	request := httptest.NewRequest(http.MethodPut, "/alarms", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 
-	var data alarm.AlarmRequest
+	var data alarm.SyncRequest
 	err := httpx.DecodeJSONBody(httptest.NewRecorder(), request, &data)
 	return data, err
 }
 
-func TestValidAlarmRequestDecodes(t *testing.T) {
-	data, err := decodeAlarmRequest(t, `{
-		"hour": 7,
-		"minute": 30,
-		"isRepeating": true,
-		"repeatDays": ["monday", "wednesday", "friday"],
-		"label": "Gym",
-		"sound": "birds",
-		"snoozeEnabled": true
-	}`)
-
-	require.NoError(t, err)
-	require.Equal(t, alarm.AlarmRequest{
-		Hour:          7,
-		Minute:        30,
-		IsRepeating:   true,
-		RepeatDays:    []alarm.Weekday{alarm.Monday, alarm.Wednesday, alarm.Friday},
-		Label:         "Gym",
-		Sound:         alarm.SoundBirds,
-		SnoozeEnabled: true,
-	}, data)
+// withFields is a valid alarm with some fields replaced; JSON keeps the last value of a key.
+func withFields(fields string) string {
+	return syncBody(strings.TrimSuffix(alarmBody(idA, 7, 0), "}") + "," + fields + "}")
 }
 
-func TestAlarmRequestBoundariesAreAccepted(t *testing.T) {
-	tests := []struct {
-		name string
-		body string
-	}{
-		{"midnight", `{"hour": 0, "minute": 0, "sound": "default"}`},
-		{"last minute of the day", `{"hour": 23, "minute": 59, "sound": "default"}`},
-		{"every weekday", `{"hour": 6, "minute": 0, "sound": "radar", "repeatDays": ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"]}`},
-		{"64-character label", `{"hour": 6, "minute": 0, "sound": "default", "label": "` + strings.Repeat("a", 64) + `"}`},
+func TestSyncRequestBoundariesAreAccepted(t *testing.T) {
+	many := make([]string, 50)
+	for i := range many {
+		many[i] = alarmBody(fmt.Sprintf("00000000-0000-4000-8000-%012d", i), 7, 0)
+	}
+
+	tests := []struct{ name, body string }{
+		{"no alarms", syncBody()},
+		{"fifty alarms", syncBody(many...)},
+		{"uppercase ID", withFields(`"id": "C70ED2EB-5B03-4C4A-9A7F-ADCB5B90E425"`)},
+		{"midnight", withFields(`"hour": 0, "minute": 0`)},
+		{"last minute of the day", withFields(`"hour": 23, "minute": 59`)},
+		{"every weekday", withFields(`"repeatDays": ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"]`)},
 		// The limit counts characters, not bytes: 64 two-byte characters still fit.
-		{"64 multi-byte characters", `{"hour": 6, "minute": 0, "sound": "default", "label": "` + strings.Repeat("é", 64) + `"}`},
-		{"empty repeat days", `{"hour": 6, "minute": 0, "sound": "default", "repeatDays": []}`},
+		{"64 multi-byte characters", withFields(`"label": "` + strings.Repeat("é", 64) + `"`)},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := decodeAlarmRequest(t, tt.body)
+			_, err := decodeSyncRequest(tt.body)
 			require.NoError(t, err)
 		})
 	}
+
+	_, err := decodeSyncRequest(syncBody(append(many, alarmBody(idA, 7, 0))...))
+	require.ErrorContains(t, err, "alarms failed on max=50")
 }
 
-func TestInvalidAlarmRequestsAreRejected(t *testing.T) {
+func TestInvalidSyncRequestsAreRejected(t *testing.T) {
 	tests := []struct {
-		name    string
-		body    string
-		status  int
-		message string
+		name, body string
+		status     int
+		message    string
 	}{
-		{"hour above 23", `{"hour": 24, "minute": 0, "sound": "default"}`, http.StatusUnprocessableEntity, "hour failed on max=23"},
-		{"negative hour", `{"hour": -1, "minute": 0, "sound": "default"}`, http.StatusUnprocessableEntity, "hour failed on min=0"},
-		{"minute above 59", `{"hour": 7, "minute": 60, "sound": "default"}`, http.StatusUnprocessableEntity, "minute failed on max=59"},
-		{"negative minute", `{"hour": 7, "minute": -5, "sound": "default"}`, http.StatusUnprocessableEntity, "minute failed on min=0"},
-		{"unknown sound", `{"hour": 7, "minute": 0, "sound": "trumpet"}`, http.StatusUnprocessableEntity, "sound failed on oneof=default radar birds"},
-		{"missing sound", `{"hour": 7, "minute": 0}`, http.StatusUnprocessableEntity, "sound failed on oneof=default radar birds"},
-		{"unknown weekday", `{"hour": 7, "minute": 0, "sound": "default", "repeatDays": ["funday"]}`, http.StatusUnprocessableEntity, "repeatDays[0] failed on oneof=sunday monday tuesday wednesday thursday friday saturday"},
-		{"duplicate weekday", `{"hour": 7, "minute": 0, "sound": "default", "repeatDays": ["monday", "monday"]}`, http.StatusUnprocessableEntity, "repeatDays failed on unique"},
-		{"65-character label", `{"hour": 7, "minute": 0, "sound": "default", "label": "` + strings.Repeat("a", 65) + `"}`, http.StatusUnprocessableEntity, "label failed on max=64"},
-		{"unknown field", `{"hour": 7, "minute": 0, "sound": "default", "userId": 2}`, http.StatusBadRequest, `Request body contains unknown field "userId"`},
-		{"wrong type", `{"hour": "seven", "minute": 0, "sound": "default"}`, http.StatusBadRequest, ""},
-		{"malformed JSON", `{"hour": 7,`, http.StatusBadRequest, ""},
+		{"missing list", `{}`, http.StatusUnprocessableEntity, "alarms failed on required"},
+		{"null list", `{"alarms": null}`, http.StatusUnprocessableEntity, "alarms failed on required"},
+		{"duplicate IDs", syncBody(alarmBody(idA, 7, 0), alarmBody(idA, 8, 0)), http.StatusUnprocessableEntity, "alarms failed on unique=ID"},
+		{"invalid ID", withFields(`"id": "1"`), http.StatusUnprocessableEntity, "id failed on uuid_rfc4122"},
+		{"hour above 23", withFields(`"hour": 24`), http.StatusUnprocessableEntity, "hour failed on max=23"},
+		{"negative minute", withFields(`"minute": -1`), http.StatusUnprocessableEntity, "minute failed on min=0"},
+		{"unknown sound", withFields(`"sound": "trumpet"`), http.StatusUnprocessableEntity, "sound failed on oneof=default radar birds"},
+		{"missing repeat days", withFields(`"repeatDays": null`), http.StatusUnprocessableEntity, "repeatDays failed on required"},
+		{"unknown weekday", withFields(`"repeatDays": ["funday"]`), http.StatusUnprocessableEntity, "repeatDays[0] failed on oneof=sunday monday tuesday wednesday thursday friday saturday"},
+		{"duplicate weekday", withFields(`"repeatDays": ["monday", "monday"]`), http.StatusUnprocessableEntity, "repeatDays failed on unique"},
+		{"65-character label", withFields(`"label": "` + strings.Repeat("a", 65) + `"`), http.StatusUnprocessableEntity, "label failed on max=64"},
+		{"unknown field", withFields(`"userId": 2`), http.StatusBadRequest, `Request body contains unknown field "userId"`},
+		{"wrong type", withFields(`"hour": "seven"`), http.StatusBadRequest, ""},
+		{"malformed JSON", `{"alarms": [`, http.StatusBadRequest, ""},
 		{"empty body", ``, http.StatusBadRequest, "Request body must not be empty"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := decodeAlarmRequest(t, tt.body)
+			_, err := decodeSyncRequest(tt.body)
 
 			var malformed *httpx.MalformedRequest
 			require.True(t, errors.As(err, &malformed), "expected a MalformedRequest, got %v", err)

@@ -22,8 +22,6 @@ const (
 	OnboardingNotFound     Kind = "onboarding not found"
 	OnboardingCompleted    Kind = "onboarding already completed"
 	OnboardingSaveFailed   Kind = "onboarding save failed"
-	InvalidAlarmID         Kind = "invalid alarm ID"
-	AlarmNotFound          Kind = "alarm not found"
 	AlarmFailed            Kind = "alarm failed"
 	EmptyTaskPool          Kind = "task pool is empty"
 	InvalidPoolTasks       Kind = "pool contains unknown tasks"
