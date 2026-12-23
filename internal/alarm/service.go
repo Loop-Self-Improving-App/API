@@ -2,11 +2,16 @@ package alarm
 
 import "context"
 
-type Service struct {
-	repo *Repository
+type alarmRepository interface {
+	FindByUserID(ctx context.Context, userID uint) ([]Alarm, error)
+	Replace(ctx context.Context, userID uint, alarms []Alarm) error
 }
 
-func NewService(repo *Repository) *Service {
+type Service struct {
+	repo alarmRepository
+}
+
+func NewService(repo alarmRepository) *Service {
 	return &Service{
 		repo: repo,
 	}
