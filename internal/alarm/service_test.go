@@ -26,12 +26,17 @@ func TestAlarmServiceListsTheUsersAlarms(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	want := []alarm.Alarm{{ID: idA}, {ID: idB}}
-	service := alarm.NewService(alarmRepositoryStub{find: func(received context.Context, userID uint) ([]alarm.Alarm, error) {
-		require.Same(t, ctx, received)
-		require.Equal(t, uint(42), userID)
+	service := alarm.NewService(
+		alarmRepositoryStub{
+			find: func(received context.Context, userID uint) ([]alarm.Alarm, error) {
 
-		return want, nil
-	}})
+				require.Same(t, ctx, received)
+				require.Equal(t, uint(42), userID)
+
+				return want, nil
+			},
+		},
+	)
 
 	got, err := service.ListAlarms(ctx, 42)
 	require.NoError(t, err)
