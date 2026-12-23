@@ -16,7 +16,7 @@ import (
 )
 
 // Unit tests for the handler paths that must stop before the service is used:
-// a missing user, a bad alarm ID or an invalid body. The handler gets a nil
+// a missing user or an invalid body. The handler gets a nil
 // service, so reaching it would panic and fail the test.
 
 func newUnitRouter() http.Handler {
@@ -25,11 +25,7 @@ func newUnitRouter() http.Handler {
 	router := chi.NewRouter()
 	router.Route("/alarms", func(r chi.Router) {
 		r.Get("/", handler.ListAlarms)
-		r.Post("/", handler.CreateAlarm)
-		r.Post("/disable-all", handler.DisableAllAlarms)
-		r.Get("/{alarmID}", handler.GetAlarm)
-		r.Put("/{alarmID}", handler.UpdateAlarm)
-		r.Delete("/{alarmID}", handler.DeleteAlarm)
+		r.Put("/", handler.SyncAlarms)
 	})
 	return router
 }
@@ -53,60 +49,33 @@ func serve(t *testing.T, router http.Handler, method, path, body string, userID 
 
 func TestHandlersRequireAnAuthenticatedUser(t *testing.T) {
 	router := newUnitRouter()
-	valid := `{"hour": 7, "minute": 0, "sound": "default"}`
 
-	tests := []struct{ method, path, body string }{
-		{http.MethodGet, "/alarms", ""},
-		{http.MethodPost, "/alarms", valid},
-		{http.MethodPost, "/alarms/disable-all", ""},
-		{http.MethodGet, "/alarms/1", ""},
-		{http.MethodPut, "/alarms/1", valid},
-		{http.MethodDelete, "/alarms/1", ""},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
-			status, body := serve(t, router, tt.method, tt.path, tt.body, nil)
+	for _, method := range []string{http.MethodGet, http.MethodPut} {
+		t.Run(method, func(t *testing.T) {
+			status, body := serve(t, router, method, "/alarms", `{"alarms": []}`, nil)
 			require.Equal(t, http.StatusUnauthorized, status)
 			require.Equal(t, "unauthorized", body.Code)
 		})
 	}
 }
 
-func TestHandlersRejectAnInvalidAlarmID(t *testing.T) {
-	router := newUnitRouter()
-	userID := uint(1)
-	valid := `{"hour": 7, "minute": 0, "sound": "default"}`
-
-	for _, id := range []string{"abc", "-1", "1.5"} {
-		for _, method := range []string{http.MethodGet, http.MethodPut, http.MethodDelete} {
-			t.Run(method+" "+id, func(t *testing.T) {
-				status, body := serve(t, router, method, "/alarms/"+id, valid, &userID)
-				require.Equal(t, http.StatusBadRequest, status)
-				require.Equal(t, "invalid_alarm_id", body.Code)
-			})
-		}
-	}
-}
-
-func TestCreateAndUpdateRejectInvalidBodiesBeforeSaving(t *testing.T) {
+func TestSyncRejectsInvalidBodiesBeforeSaving(t *testing.T) {
 	router := newUnitRouter()
 	userID := uint(1)
 
 	tests := []struct {
-		name, method, path, body string
-		status                   int
-		message                  string
+		name, body string
+		status     int
+		message    string
 	}{
-		{"create with hour out of range", http.MethodPost, "/alarms", `{"hour": 25, "minute": 0, "sound": "default"}`, http.StatusUnprocessableEntity, "hour failed on max=23"},
-		{"create with unknown field", http.MethodPost, "/alarms", `{"id": 5, "hour": 7, "minute": 0, "sound": "default"}`, http.StatusBadRequest, `Request body contains unknown field "id"`},
-		{"update with unknown sound", http.MethodPut, "/alarms/1", `{"hour": 7, "minute": 0, "sound": "trumpet"}`, http.StatusUnprocessableEntity, "sound failed on oneof=default radar birds"},
-		{"update with empty body", http.MethodPut, "/alarms/1", ``, http.StatusBadRequest, "Request body must not be empty"},
+		{"missing list", `{}`, http.StatusUnprocessableEntity, "alarms failed on required"},
+		{"unknown field", `{"alarms": [], "userId": 2}`, http.StatusBadRequest, `Request body contains unknown field "userId"`},
+		{"empty body", ``, http.StatusBadRequest, "Request body must not be empty"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			status, body := serve(t, router, tt.method, tt.path, tt.body, &userID)
+			status, body := serve(t, router, http.MethodPut, "/alarms", tt.body, &userID)
 			require.Equal(t, tt.status, status)
 			require.Equal(t, "invalid_request_body", body.Code)
 			require.Equal(t, tt.message, body.Message)

@@ -21,7 +21,7 @@ func TestWriteErrorResolvesKnownAndWrappedErrors(t *testing.T) {
 		code    string
 		message string
 	}{
-		{"wrapped not found", fmt.Errorf("lookup: %w", platformerrors.AlarmNotFound), 404, "alarm_not_found", "Alarm not found"},
+		{"wrapped not found", fmt.Errorf("lookup: %w", platformerrors.UserNotFound), 404, "user_not_found", "User not found"},
 		{"pool validation", platformerrors.InvalidPoolTasks, 422, "invalid_task_ids", "Every task ID must refer to a catalogue task"},
 		{"completed onboarding", platformerrors.OnboardingCompleted, 409, "onboarding_completed", "Completed onboarding cannot be updated"},
 		{"authentication", platformerrors.AuthenticationRequired, 401, "unauthorized", "Authentication required"},
@@ -65,7 +65,7 @@ func TestWriteErrorUsesFallbackWithoutExposingInternalDetails(t *testing.T) {
 		{"OAuth failure", errors.New("secret signing key error"), []platformerrors.Kind{platformerrors.AuthenticationFailed}, 500, "authentication_failed", "Could not authenticate user"},
 		{"unknown kind", platformerrors.Kind("unregistered secret error"), []platformerrors.Kind{platformerrors.TaskPoolFailed}, 500, "task_pool_failed", "Could not process task pool"},
 		{"unregistered fallback", errors.New("secret"), []platformerrors.Kind{platformerrors.Kind("unknown")}, 500, "internal_server_error", "An unexpected error occurred"},
-		{"same text is not the same kind", errors.New("alarm not found"), nil, 500, "internal_server_error", "An unexpected error occurred"},
+		{"same text is not the same kind", errors.New("user not found"), nil, 500, "internal_server_error", "An unexpected error occurred"},
 		{"nil error", nil, nil, 500, "internal_server_error", "An unexpected error occurred"},
 		{"typed nil", (*httpx.MalformedRequest)(nil), nil, 500, "internal_server_error", "An unexpected error occurred"},
 	}
