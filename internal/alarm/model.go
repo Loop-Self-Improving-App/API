@@ -63,11 +63,6 @@ type Alarm struct {
 	SnoozeEnabled bool      `gorm:"not null" json:"snoozeEnabled"`
 	IsEnabled     bool      `gorm:"not null" json:"isEnabled"`
 
-	IANATimeZone     *string `gorm:"column:iana_time_zone" json:"ianaTimeZone"`
-	DeviceAlarmID    *string `json:"deviceAlarmId"`
-	DeviceSyncStatus *string `json:"deviceSyncStatus"`
-	IsPrimary        bool    `gorm:"not null;default:false" json:"isPrimary"`
-
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }

@@ -47,19 +47,3 @@ func (s *JWTService) ExtractUserID(token *jwt.Token) (uint, error) {
 	}
 	return 0, jwt.ErrInvalidKey
 }
-
-func (s *JWTService) RefreshToken(tokenString string) (string, error) {
-	token, err := s.ValidateToken(tokenString)
-
-	if err != nil {
-		return "", err
-	}
-
-	userID, err := s.ExtractUserID(token)
-
-	if err != nil {
-		return "", err
-	}
-
-	return s.GenerateToken(userID)
-}
