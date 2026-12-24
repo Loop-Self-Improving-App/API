@@ -37,7 +37,7 @@ func newAuthHandlerRouter(t *testing.T) http.Handler {
 	useFakeGoogle(t)
 	router := chi.NewRouter()
 	router.Route("/api/v1", func(r chi.Router) {
-		auth.RegisterRoutes(r, auth.NewHandler(nil))
+		auth.RegisterRoutes(r, auth.NewHandler(nil, false))
 	})
 	return router
 }

@@ -32,10 +32,6 @@ func (app *Application) Router() http.Handler {
 		docs.RegisterRoutes(r)
 	}
 
-	if app.config.Environment == "development" {
-		docs.RegisterRoutes(r)
-	}
-
 	r.Route("/api/v1", func(r chi.Router) {
 		auth.RegisterRoutes(r, app.authHandler)
 		user.RegisterRoutes(r, app.userHandler, app.jwtService)

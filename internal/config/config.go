@@ -59,8 +59,14 @@ func Load() (Config, error) {
 		return Config{}, errors.New("DATABASE_URL is required")
 	}
 
+	environment := getEnv("APP_ENV", "development")
+
+	if environment != "development" && (os.Getenv("JWT_SECRET") == "" || os.Getenv("AUTH_KEY") == "") {
+		return Config{}, errors.New("JWT_SECRET and AUTH_KEY are required outside development")
+	}
+
 	return Config{
-		Environment: getEnv("APP_ENV", "development"),
+		Environment: environment,
 		HTTP: HTTPConfig{
 			Addr:            getEnv("HTTP_ADDR", ":8080"),
 			ReadTimeout:     10 * time.Second,
@@ -90,7 +96,7 @@ func Load() (Config, error) {
 		},
 		JWT: JWTConfig{
 			Secret:     getEnv("JWT_SECRET", "development-only-change-me"),
-			Expiration: 24 * time.Hour,
+			Expiration: 30 * 24 * time.Hour,
 		},
 	}, nil
 }

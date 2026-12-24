@@ -51,7 +51,7 @@ func newSignInRouter(t *testing.T) (*gorm.DB, *platformAuth.JWTService, http.Han
 
 	router := chi.NewRouter()
 	router.Route("/api/v1", func(r chi.Router) {
-		auth.RegisterRoutes(r, auth.NewHandler(service))
+		auth.RegisterRoutes(r, auth.NewHandler(service, false))
 	})
 
 	return db, jwt, router
