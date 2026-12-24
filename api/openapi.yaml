@@ -296,9 +296,9 @@ paths:
 
         The examples use the question IDs and choices from
         apps/ios/loop/Features/Onboarding/Models/Onboarding.swift. Synthesized
-        QuestionAnswer Codable values use single/multiple/time objects with an
-        unlabeled associated value named _0. With the default JSONEncoder,
-        Date is seconds since 2001-01-01T00:00:00Z, not Unix time or an ISO string.
+        QuestionAnswer Codable values use single/multiple objects with an
+        unlabeled associated value named _0, and time objects with an hour and
+        minute. A time is a wall-clock time, not an instant.
 
         Replaces the entire saved answer snapshot, rather than merging it.
         Drafts may omit unanswered questions or send answers: {} to clear them.
@@ -329,10 +329,6 @@ paths:
                           - Messages
               allQuestionAnswers:
                 summary: All five iOS question answers
-                description: |
-                  The wake-time value represents 2026-11-09T07:00:00Z using
-                  Swift's default Date encoding. It is an example instant,
-                  not an agreed recurring wake-time/timezone contract.
                 value:
                   currentStep: 4
                   answers:
@@ -346,7 +342,8 @@ paths:
                           - Messages
                     wake-time:
                       time:
-                        _0: 815900400
+                        hour: 7
+                        minute: 0
                     goals:
                       multiple:
                         _0:
@@ -415,7 +412,8 @@ paths:
                         _0: [Social media, Messages]
                     wake-time:
                       time:
-                        _0: 815900400
+                        hour: 7
+                        minute: 0
                     goals:
                       multiple:
                         _0: [Focus, Exercise]
@@ -1252,16 +1250,19 @@ components:
           type: object
           additionalProperties: false
           required:
-            - _0
+            - hour
+            - minute
           properties:
-            _0:
-              type: number
-              format: double
-              description: |
-                Default Swift Date Codable representation: seconds since
-                2001-01-01T00:00:00Z. Changing JSONEncoder.dateEncodingStrategy
-                requires updating this schema and its examples.
-              example: 815900400
+            hour:
+              type: integer
+              minimum: 0
+              maximum: 23
+              example: 7
+            minute:
+              type: integer
+              minimum: 0
+              maximum: 59
+              example: 0
     UserResponse:
       type: object
       required:
