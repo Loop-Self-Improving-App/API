@@ -8,7 +8,6 @@ import (
 )
 
 func Seed(ctx context.Context, db *gorm.DB) error {
-	// Match WakeUpTask.all in the iOS app, including display order and asset casing.
 	// Asset keys are relative to the CDN origin path, not the S3 bucket root.
 	tasks := []Task{
 		{
