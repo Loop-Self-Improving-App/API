@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 	"loop.com/server/internal/onboarding"
+	platformerrors "loop.com/server/internal/platform/errors"
 	"loop.com/server/internal/testutil"
 	"loop.com/server/internal/user"
 )
@@ -41,13 +41,13 @@ func TestUserServiceFindsProfilesAndScopesOAuthIdentities(t *testing.T) {
 	}
 
 	_, err := service.FindByID(ctx, 999999)
-	require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+	require.ErrorIs(t, err, platformerrors.UserNotFound)
 
 	_, err = service.FindFromOAuth(ctx, "google", "unknown")
-	require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+	require.ErrorIs(t, err, platformerrors.UserNotFound)
 
 	_, err = service.FindFromOAuth(ctx, "unknown", "shared-provider-id")
-	require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+	require.ErrorIs(t, err, platformerrors.UserNotFound)
 
 	completedAt := time.Now().UTC()
 	records := []onboarding.Onboarding{{UserID: accounts[0].ID}, {UserID: accounts[1].ID, CompletedAt: &completedAt}}

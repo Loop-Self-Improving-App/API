@@ -76,8 +76,8 @@ func TestUserHandlerReportsLookupFailures(t *testing.T) {
 	require.NoError(t, err)
 
 	response := api.Do(http.MethodGet, "/users/me", unknownUserToken, "")
-	require.Equal(t, http.StatusInternalServerError, response.Code)
-	require.Equal(t, "user_lookup_failed", testutil.DecodeError(t, response).Code)
+	require.Equal(t, http.StatusNotFound, response.Code)
+	require.Equal(t, "user_not_found", testutil.DecodeError(t, response).Code)
 
 	require.NoError(t, api.DB.Migrator().DropTable(&onboarding.Onboarding{}))
 

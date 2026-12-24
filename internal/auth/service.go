@@ -3,8 +3,10 @@ package auth
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	"loop.com/server/internal/onboarding"
+	platformerrors "loop.com/server/internal/platform/errors"
 	userModel "loop.com/server/internal/user"
 )
 
@@ -53,6 +55,11 @@ func (s *Service) Authenticate(
 
 	if err == nil {
 		return s.jwt.GenerateToken(existing.ID)
+	}
+
+	// Only an unknown identity is a new user; any other error is a failed lookup.
+	if !errors.Is(err, platformerrors.UserNotFound) {
+		return "", err
 	}
 
 	err = s.transactions.Run(ctx, func(

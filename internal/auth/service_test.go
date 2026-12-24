@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 	"loop.com/server/internal/onboarding"
+	platformerrors "loop.com/server/internal/platform/errors"
 	"loop.com/server/internal/user"
 )
 
@@ -108,7 +108,7 @@ func TestAuthServicePreparesNewAccountBeforeIssuingToken(t *testing.T) {
 		return nil
 	})
 	service := NewService(
-		userFinderFunc(func(context.Context, string, string) (*user.User, error) { return nil, gorm.ErrRecordNotFound }),
+		userFinderFunc(func(context.Context, string, string) (*user.User, error) { return nil, platformerrors.UserNotFound }),
 		transactionRunnerFunc(func(received context.Context, fn func(accountWriter, onboardingWriter) error) error {
 			require.Same(t, ctx, received)
 
@@ -153,7 +153,7 @@ func TestAuthServiceStopsWhenAccountSetupFails(t *testing.T) {
 				identity: func(context.Context, *user.AuthIdentity) error { return save("identity") },
 			}
 			service := NewService(
-				userFinderFunc(func(context.Context, string, string) (*user.User, error) { return nil, gorm.ErrRecordNotFound }),
+				userFinderFunc(func(context.Context, string, string) (*user.User, error) { return nil, platformerrors.UserNotFound }),
 				transactionRunnerFunc(func(_ context.Context, fn func(accountWriter, onboardingWriter) error) error {
 					return fn(writers, onboardingWriterFunc(func(context.Context, *onboarding.Onboarding) error { return save("onboarding") }))
 				}),
@@ -168,10 +168,23 @@ func TestAuthServiceStopsWhenAccountSetupFails(t *testing.T) {
 	}
 }
 
+func TestAuthServiceDoesNotCreateAnAccountWhenTheLookupFails(t *testing.T) {
+	failure := errors.New("database unavailable")
+	service := NewService(
+		userFinderFunc(func(context.Context, string, string) (*user.User, error) { return nil, failure }),
+		nil, // Starting the account-creation transaction would panic and fail the test.
+		nil,
+	)
+
+	token, err := service.Authenticate(context.Background(), user.AuthIdentity{}, user.User{})
+	require.ErrorIs(t, err, failure)
+	require.Empty(t, token)
+}
+
 func TestAuthServicePropagatesTransactionAndTokenFailures(t *testing.T) {
 	failure := errors.New("transaction unavailable")
 	service := NewService(
-		userFinderFunc(func(context.Context, string, string) (*user.User, error) { return nil, gorm.ErrRecordNotFound }),
+		userFinderFunc(func(context.Context, string, string) (*user.User, error) { return nil, platformerrors.UserNotFound }),
 		transactionRunnerFunc(func(context.Context, func(accountWriter, onboardingWriter) error) error { return failure }),
 		nil,
 	)
