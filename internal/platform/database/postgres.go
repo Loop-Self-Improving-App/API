@@ -35,6 +35,7 @@ func Open(cfg config.DatabaseConfig) (*gorm.DB, error) {
 
 	if err := sqlDB.PingContext(ctx); err != nil {
 		_ = sqlDB.Close()
+		return nil, err
 	}
 
 	return db, nil

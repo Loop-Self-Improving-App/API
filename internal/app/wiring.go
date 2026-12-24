@@ -45,7 +45,7 @@ func newApplication(
 
 		// HTTP handlers: process requests using their feature dependencies.
 		healthHandler:     health.NewHandler(db),
-		authHandler:       auth.NewHandler(authService),
+		authHandler:       auth.NewHandler(authService, cfg.Environment == "development"),
 		userHandler:       user.NewHandler(userService),
 		onboardingHandler: onboarding.NewHandler(onboardingService),
 		alarmHandler:      alarm.NewHandler(alarmService),

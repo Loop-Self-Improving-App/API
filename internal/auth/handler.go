@@ -3,6 +3,7 @@ package auth
 import (
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/markbates/goth/gothic"
@@ -12,12 +13,15 @@ import (
 )
 
 type Handler struct {
-	service *Service
+	service    *Service
+	printToken bool
 }
 
-func NewHandler(service *Service) *Handler {
+// NewHandler creates the sign-in handler. printToken logs each JWT, for development only.
+func NewHandler(service *Service, printToken bool) *Handler {
 	return &Handler{
-		service: service,
+		service:    service,
+		printToken: printToken,
 	}
 }
 
@@ -40,7 +44,7 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 
 	user := user.User{
 		Email:     data.Email,
-		Name:      data.FirstName + data.LastName,
+		Name:      strings.TrimSpace(data.FirstName + " " + data.LastName),
 		AvatarURL: data.AvatarURL,
 	}
 
@@ -63,9 +67,11 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 		}.Encode(),
 	}
 
-	print("------------------------JWT-----------------------", "\n")
-	print(token, "\n")
-	print("------------------------JWT-----------------------", "\n")
+	if h.printToken {
+		print("------------------------JWT-----------------------", "\n")
+		print(token, "\n")
+		print("------------------------JWT-----------------------", "\n")
+	}
 
 	http.Redirect(
 		w,

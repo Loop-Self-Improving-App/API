@@ -3,6 +3,7 @@ package httpx
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 
 	platformerrors "loop.com/server/internal/platform/errors"
@@ -57,6 +58,10 @@ var errorCatalog = map[platformerrors.Kind]errorDefinition{
 // Raw error strings are never sent to the client.
 func WriteError(w http.ResponseWriter, err error, fallback ...platformerrors.Kind) {
 	definition := resolveError(err, fallback)
+	if definition.status >= http.StatusInternalServerError {
+		slog.Error("Request failed", "code", definition.code, "error", err)
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(definition.status)
 
