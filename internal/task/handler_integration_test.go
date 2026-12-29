@@ -95,7 +95,7 @@ func TestTasksReturnCatalogueInDisplayOrder(t *testing.T) {
 	require.NoError(t, task.Seed(context.Background(), api.DB))
 	// The current repository includes inactive entries and sorts by SortOrder.
 	require.NoError(t, api.DB.Model(&task.Task{}).Where("slug = ?", "get-up").
-		Updates(map[string]any{"is_active": false, "sort_order": 5}).Error)
+		Updates(map[string]any{"is_active": false, "sort_order": 6}).Error)
 
 	for _, path := range []string{"/tasks", "/tasks/"} {
 		t.Run(path, func(t *testing.T) {
@@ -104,16 +104,16 @@ func TestTasksReturnCatalogueInDisplayOrder(t *testing.T) {
 			require.Equal(t, "application/json", response.Header().Get("Content-Type"))
 
 			items := testutil.DecodeData[[]map[string]json.RawMessage](t, response)
-			require.Len(t, items, 4)
+			require.Len(t, items, 5)
 			require.ElementsMatch(t, []string{
 				"id", "slug", "name", "summary", "description", "assetKey", "verificationType",
 				"defaultTarget", "targetUnit", "isActive", "sortOrder", "createdAt",
 			}, mapKeys(items[0]))
 
-			for i, slug := range []string{"walk", "body", "mental", "get-up"} {
+			for i, slug := range []string{"walk", "body", "mental", "stretch", "get-up"} {
 				require.JSONEq(t, `"`+slug+`"`, string(items[i]["slug"]))
 			}
-			require.JSONEq(t, `false`, string(items[3]["isActive"]))
+			require.JSONEq(t, `false`, string(items[4]["isActive"]))
 			require.JSONEq(t, `"TaskWalk.png"`, string(items[0]["assetKey"]))
 			require.JSONEq(t, `"300 steps"`, string(items[0]["summary"]))
 			require.JSONEq(t, `"Walk 300 steps with your phone. Reach the step goal to unlock your apps."`, string(items[0]["description"]))
@@ -200,7 +200,7 @@ func TestTaskPoolLifecycle(t *testing.T) {
 	response = api.Do(http.MethodGet, poolPath, token, "")
 	require.Equal(t, tasks[:3], testutil.DecodeData[[]task.Task](t, response))
 	// Personal changes leave the shared catalogue intact.
-	require.Equal(t, int64(4), testutil.Count[task.Task](api))
+	require.Equal(t, int64(5), testutil.Count[task.Task](api))
 }
 
 func TestTaskPoolIsScopedToAuthenticatedUser(t *testing.T) {
