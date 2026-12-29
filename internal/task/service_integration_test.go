@@ -34,7 +34,7 @@ func newTaskService(t *testing.T) (*gorm.DB, *task.Service, []user.User, []task.
 func TestTaskServiceSavesPoolAndPreservesOwnership(t *testing.T) {
 	db, service, accounts, catalogue := newTaskService(t)
 	ctx := context.Background()
-	require.Len(t, catalogue, 4)
+	require.Len(t, catalogue, 5)
 
 	pool, err := service.GetPool(ctx, accounts[0].ID)
 	require.NoError(t, err)
