@@ -58,6 +58,18 @@ func Seed(ctx context.Context, db *gorm.DB) error {
 			IsActive:         true,
 			SortOrder:        4,
 		},
+		{
+			Slug:             "stretch",
+			Name:             "Stretch",
+			Summary:          "2 minutes",
+			Description:      "Stretch for 2 minutes. Finish the timer to unlock your apps.",
+			AssetKey:         "TaskWalk.png",
+			VerificationType: "timer",
+			DefaultTarget:    120,
+			TargetUnit:       "seconds",
+			IsActive:         true,
+			SortOrder:        5,
+		},
 	}
 
 	return db.WithContext(ctx).
