@@ -43,7 +43,7 @@ func newAlarmAPI(t *testing.T) (api *testutil.API, tokenA, tokenB string) {
 
 	handler := alarm.NewHandler(alarm.NewService(alarm.NewRepository(db, slog.Default())))
 	router := chi.NewRouter()
-	
+
 	router.Route("/api/v1", func(r chi.Router) {
 		alarm.RegisterRoutes(r, handler, jwt)
 	})
@@ -94,7 +94,7 @@ func TestSyncSavesAllFields(t *testing.T) {
 	syncAlarms(t, api, token, sent)
 
 	saved := listAlarms(t, api, token)
-	
+
 	require.Len(t, saved, 1)
 	require.Equal(t, strings.ToLower(sent.ID), saved[0].ID)
 	require.Equal(t, sent.Hour, saved[0].Hour)

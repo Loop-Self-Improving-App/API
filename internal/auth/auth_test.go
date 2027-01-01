@@ -119,7 +119,7 @@ func requireAccounts(t *testing.T, db *gorm.DB, want int64) {
 
 	for _, model := range []any{&user.User{}, &user.AuthIdentity{}, &onboarding.Onboarding{}} {
 		var count int64
-		
+
 		require.NoError(t, db.Model(model).Count(&count).Error)
 		require.Equal(t, want, count, "%T rows", model)
 	}
