@@ -1,0 +1,35 @@
+# Runs twice on the server: once for staging and once for production.
+# Each has its own .env with APP_ENV, IMAGE_TAG, PORT and the secrets.
+name: loop-${APP_ENV:?}
+
+services:
+  backend:
+    image: ghcr.io/loop-self-improving-app/api:${IMAGE_TAG:?}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://loop:${POSTGRES_PASSWORD:?}@db:5432/loop?sslmode=disable
+    # Only reachable from the server itself until there is an HTTPS address.
+    ports:
+      - "127.0.0.1:${PORT:?}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: loop
+      POSTGRES_DB: loop
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "loop"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:

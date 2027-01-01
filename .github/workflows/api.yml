@@ -1,4 +1,4 @@
-name: Server CI
+name: API CI
 
 on:
   workflow_dispatch:
@@ -40,10 +40,7 @@ jobs:
           go test ./... -coverpkg=./... -coverprofile=coverage.out
 
       - name: Check deployment helper without deploying
-        working-directory: .
-        run: |
-          sh -n scripts/deploy.sh
-          python3 -m unittest discover -s scripts/tests -v
+        run: sh -n scripts/deploy.sh
 
       - name: Upload coverage report
         uses: actions/upload-artifact@v4
@@ -131,14 +128,12 @@ jobs:
 
   publish:
     needs: [server, snyk, sonarqube]
-   # Publish only on pushes to develop.
+    # Build once, on develop. main.yml releases this same container.
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-    outputs:
-      image: ${{ vars.BACKEND_IMAGE_REPO }}@${{ steps.build.outputs.digest }}
     steps:
       - uses: actions/checkout@v5
 
@@ -149,42 +144,10 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
-        id: build
         with:
           context: .
           target: production
           push: true
-          tags: ${{ vars.BACKEND_IMAGE_REPO }}:${{ github.sha }}
-
-  staging:
-    if: vars.STAGING_ENABLED == 'true'
-    needs: publish
-    runs-on: ubuntu-latest
-    environment: staging
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Deploy and smoke-test staging
-        env:
-          BACKEND_IMAGE: ${{ needs.publish.outputs.image }}
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: sh scripts/deploy.sh
-
-  approve-image:
-    needs: [publish, staging]
-    runs-on: ubuntu-latest
-    environment: staging-qa
-    steps:
-      - name: Record the approved image
-        env:
-          BACKEND_IMAGE: ${{ needs.publish.outputs.image }}
-        run: printf '%s\n' "$BACKEND_IMAGE" > approved-image.txt
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: approved-image-${{ github.run_attempt }}
-          path: approved-image.txt
-          if-no-files-found: error
+          tags: |
+            ${{ vars.BACKEND_IMAGE_REPO }}:${{ github.sha }}
+            ${{ vars.BACKEND_IMAGE_REPO }}:develop

@@ -4,8 +4,8 @@ Go backend for [Loop](https://github.com/Loop-Self-Improving-App). Native client
 
 ## Branches
 
-- `main`: release branch.
-- `develop`: ongoing development; validated images are published to `ghcr.io/loop-self-improving-app/api`.
+- `develop`: ongoing development; validated images are published to `ghcr.io/loop-self-improving-app/api:develop` and run on staging.
+- `main`: release branch; merging `develop` gives that same image the `main` tag, which runs in production.
 
 The API contract lives in `api/openapi.yaml`. See [deployment instructions](docs/deployment.md) and [migration notes](MIGRATION.md).
 

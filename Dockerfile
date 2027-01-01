@@ -43,22 +43,35 @@ CMD ["air", "-c", ".air.toml"]
 
 # Compile a standalone service for publishing and deployment.
 FROM golang:1.27.3-alpine3.24 AS build
+
 WORKDIR /src
+
 ENV GOTOOLCHAIN=local
+
 COPY go.mod go.sum ./
+
 RUN go mod download
+
 COPY cmd/ ./cmd/
 COPY internal/ ./internal/
 COPY api/ ./api/
+
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/loop-api ./cmd/api
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/loop-seed ./cmd/seed
 
 FROM alpine:3.24 AS production
+
 RUN apk add --no-cache ca-certificates \
     && addgroup -S -g 10001 loop \
     && adduser -S -D -u 10001 -G loop loop
+
 WORKDIR /app
 COPY --from=build /out/loop-api /app/loop-api
+COPY --from=build /out/loop-seed /app/loop-seed
 COPY --from=build /src/api /app/api
+
 USER loop:loop
+
 EXPOSE 8080
+
 ENTRYPOINT ["/app/loop-api"]
