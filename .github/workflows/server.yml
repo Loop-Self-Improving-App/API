@@ -151,7 +151,9 @@ jobs:
           context: .
           target: production
           push: true
-          tags: ${{ vars.BACKEND_IMAGE_REPO }}:${{ github.sha }}
+          tags: |
+            ${{ vars.BACKEND_IMAGE_REPO }}:${{ github.sha }}
+            ${{ vars.BACKEND_IMAGE_REPO }}:develop
 
   staging:
     if: vars.STAGING_ENABLED == 'true'
