@@ -11,8 +11,6 @@ import (
 	platformerrors "loop.com/server/internal/platform/errors"
 )
 
-var ErrAlreadyCompleted = platformerrors.OnboardingCompleted
-
 type Repository struct {
 	db     *gorm.DB
 	logger *slog.Logger
@@ -52,7 +50,7 @@ func (r *Repository) Update(
 		if _, err := r.findByUserID(ctx, userID); err != nil {
 			return err
 		}
-		return ErrAlreadyCompleted
+		return platformerrors.OnboardingCompleted
 	}
 
 	return nil
