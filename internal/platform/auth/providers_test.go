@@ -11,7 +11,7 @@ import (
 )
 
 func TestSignInCookieNeedsHTTPS(t *testing.T) {
-	
+
 	secure := func(environment string) bool {
 		auth.NewAuth(config.Config{Environment: environment})
 		return gothic.Store.(*sessions.CookieStore).Options.Secure
