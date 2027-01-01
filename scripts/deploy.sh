@@ -12,5 +12,6 @@ compose pull --quiet backend
 compose up -d
 
 # Fail the deploy if the API or database is not ready.
+address=$(compose port backend 8080)
 curl --fail --silent --show-error --retry 10 --retry-connrefused \
-    --retry-all-errors --retry-delay 2 "http://$(compose port backend 8080)/health/ready"
+    --retry-all-errors --retry-delay 2 "http://127.0.0.1:${address##*:}/health/ready"
