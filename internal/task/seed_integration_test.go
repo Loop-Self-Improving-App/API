@@ -20,7 +20,7 @@ func TestSeedCreatesIOSCatalogueAndPreservesSelectionsOnRerun(t *testing.T) {
 
 	var tasks []task.Task
 	require.NoError(t, db.Order("sort_order").Find(&tasks).Error)
-	require.Len(t, tasks, 4)
+	require.Len(t, tasks, 5)
 
 	expected := []struct {
 		slug, name, summary, description, asset, verification, unit string
@@ -30,6 +30,7 @@ func TestSeedCreatesIOSCatalogueAndPreservesSelectionsOnRerun(t *testing.T) {
 		{"walk", "Walk", "300 steps", "Walk 300 steps with your phone. Reach the step goal to unlock your apps.", "TaskWalk.png", "step_count", "steps", 300},
 		{"body", "Body Start", "20 squats, phone in hand", "Hold your phone in your hand and complete 20 squats to unlock your apps.", "TaskBody.png", "squat_count", "repetitions", 20},
 		{"mental", "Mental Start", "5 puzzles", "Complete five in-app puzzles to wake up your mind and unlock your apps.", "TaskMental.png", "puzzle_count", "puzzles", 5},
+		{"stretch", "Stretch", "2 minutes", "Stretch for 2 minutes. Finish the timer to unlock your apps.", "TaskWalk.png", "timer", "seconds", 120},
 	}
 	for i, want := range expected {
 		got := tasks[i]
