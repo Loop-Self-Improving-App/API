@@ -74,7 +74,7 @@ func (r *Repository) UpdatePool(ctx context.Context, userID uint, selections []U
 func lockPoolOwner(db *gorm.DB, userID uint) error {
 	// Concurrent saves for the same user must wait for the current save to finish.
 	var account user.User
-	
+
 	err := db.Clauses(clause.Locking{Strength: "UPDATE"}).First(&account, userID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return ErrPoolUserNotFound

@@ -13,6 +13,10 @@ import (
 func NewtDB(t *testing.T) *gorm.DB {
 	t.Helper()
 
+	if testing.Short() {
+		t.Skip("needs Postgres")
+	}
+
 	ctx := context.Background()
 
 	container, err := tcpostgres.Run(
